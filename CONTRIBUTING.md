@@ -4,7 +4,7 @@
 
 ## 问题反馈
 
-请在本仓库 [Issues](https://github.com/bigzhihui/bentopdf/issues) 选择故障、功能建议或使用问题模板。尽量说明工具名称、复现步骤、浏览器及系统版本。示例文件应先脱敏；不能公开文件时，可以描述构造方法。
+请在本仓库 [Issues](https://github.com/bigzhihui/afeiii-pdf/issues) 选择故障、功能建议或使用问题模板。尽量说明工具名称、复现步骤、浏览器及系统版本。示例文件应先脱敏；不能公开文件时，可以描述构造方法。
 
 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 

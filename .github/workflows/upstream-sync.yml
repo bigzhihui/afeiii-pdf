@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    if: github.repository == 'bigzhihui/bentopdf'
+    if: github.repository == 'bigzhihui/afeiii-pdf'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,7 +33,7 @@ jobs:
 
   propose:
     needs: check
-    if: github.repository == 'bigzhihui/bentopdf' && vars.ENABLE_UPSTREAM_SYNC == 'true'
+    if: github.repository == 'bigzhihui/afeiii-pdf' && vars.ENABLE_UPSTREAM_SYNC == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

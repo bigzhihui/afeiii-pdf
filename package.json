@@ -172,9 +172,9 @@
   "homepage": "https://pdf.afeiii.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bigzhihui/bentopdf.git"
+    "url": "https://github.com/bigzhihui/afeiii-pdf.git"
   },
   "bugs": {
-    "url": "https://github.com/bigzhihui/bentopdf/issues"
+    "url": "https://github.com/bigzhihui/afeiii-pdf/issues"
   }
 }

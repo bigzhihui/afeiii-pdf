@@ -83,12 +83,15 @@ test('conflict aborts cleanly and preserves production and customized content', 
   f.commit(f.fork, 'brand.txt', '十三月 PDF 工具\n');
   const production = f.git(f.fork, 'rev-parse', 'main');
   f.commit(f.upstream, 'brand.txt', 'Changed upstream brand\n');
-  assert.throws(() => f.prepare(), (error) => {
-    assert.match(error.message, /resolve conflicts manually: brand.txt/);
-    assert.ok(error.cause instanceof Error);
-    assert.match(error.cause.message, /^git .+ failed:/);
-    return true;
-  });
+  assert.throws(
+    () => f.prepare(),
+    (error) => {
+      assert.match(error.message, /resolve conflicts manually: brand.txt/);
+      assert.ok(error.cause instanceof Error);
+      assert.match(error.cause.message, /^git .+ failed:/);
+      return true;
+    }
+  );
   assert.equal(f.git(f.fork, 'rev-parse', 'main'), production);
   assert.equal(f.git(f.fork, 'status', '--porcelain'), '');
   assert.equal(
@@ -132,7 +135,7 @@ test('an update only pushes the bot branch, creates a draft PR and dispatches re
     cwd: f.fork,
     env: {
       ...process.env,
-      GITHUB_REPOSITORY: 'bigzhihui/bentopdf',
+      GITHUB_REPOSITORY: 'bigzhihui/afeiii-pdf',
       GITHUB_TOKEN: 'fixture-only-token',
       GITHUB_RUN_ID: '123',
       GITHUB_STEP_SUMMARY: '',
@@ -180,7 +183,7 @@ test('a PR already under human review is never overwritten', async (t) => {
     cwd: f.fork,
     env: {
       ...process.env,
-      GITHUB_REPOSITORY: 'bigzhihui/bentopdf',
+      GITHUB_REPOSITORY: 'bigzhihui/afeiii-pdf',
       GITHUB_TOKEN: 'fixture-only-token',
       GITHUB_STEP_SUMMARY: '',
     },

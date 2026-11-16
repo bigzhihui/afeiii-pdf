@@ -78,8 +78,8 @@ export async function proposeUpdate({
   request = fetch,
 } = {}) {
   const repo = env.GITHUB_REPOSITORY;
-  if (repo !== 'bigzhihui/bentopdf')
-    throw new Error('This workflow is configured for bigzhihui/bentopdf');
+  if (repo !== 'bigzhihui/afeiii-pdf')
+    throw new Error('This workflow is configured for bigzhihui/afeiii-pdf');
   if (!env.GITHUB_TOKEN) throw new Error('GITHUB_TOKEN is required');
   const [owner] = repo.split('/');
   const summary = (text) => {

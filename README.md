@@ -2,7 +2,7 @@
 
 免费在线 PDF 工具，支持合并、拆分、压缩、转换、编辑和 OCR。基于 [BentoPDF](https://github.com/alam00000/bentopdf) 的中文定制版，部署在 Cloudflare Pages。
 
-**[打开网站](https://pdf.afeiii.com)** · [使用说明](https://pdf.afeiii.com/faq) · [问题反馈](https://github.com/bigzhihui/bentopdf/issues) · [联系支持](mailto:support@afeiii.com)
+**[打开网站](https://pdf.afeiii.com)** · [使用说明](https://pdf.afeiii.com/faq) · [问题反馈](https://github.com/bigzhihui/afeiii-pdf/issues) · [联系支持](mailto:support@afeiii.com)
 
 ## 这是什么
 
@@ -78,7 +78,7 @@ npm run build:pages
 
 ## 反馈与贡献
 
-- 使用问题或功能建议：[GitHub Issues](https://github.com/bigzhihui/bentopdf/issues)。
+- 使用问题或功能建议：[GitHub Issues](https://github.com/bigzhihui/afeiii-pdf/issues)。
 - 私密问题或安全报告：[support@afeiii.com](mailto:support@afeiii.com)。请勿在公开 Issue 中上传含个人信息的原始 PDF、密钥或令牌。
 - 提交代码前请阅读[贡献说明](CONTRIBUTING.md)；安全报告见[安全政策](SECURITY.md)。
 

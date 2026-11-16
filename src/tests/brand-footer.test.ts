@@ -24,12 +24,12 @@ const renderers = [
     ),
   },
 ];
-const source = 'https://github.com/bigzhihui/bentopdf';
+const source = 'https://github.com/bigzhihui/afeiii-pdf';
 
 describe.each(renderers)('$name source access', ({ render }) => {
   it.each([
     '',
-    '基于开源项目 BentoPDF（AGPL-3.0），源码：github.com/bigzhihui/bentopdf',
+    '基于开源项目 BentoPDF（AGPL-3.0），源码：github.com/bigzhihui/afeiii-pdf',
   ])('keeps one clickable source link with custom footer %j', (footerText) => {
     const doc = new DOMParser().parseFromString(
       render({ brandName: '十三月 PDF 工具', footerText, appVersion: '2.8.8' }),
