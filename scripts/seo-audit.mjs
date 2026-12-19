@@ -443,6 +443,11 @@ function main() {
     process.exit(1);
   }
 
+  // Check the actual output even when EXCLUDE_PAGES hides this directory
+  // from the normal page walk.
+  if (HOST === 'pdf.afeiii.com' && fs.existsSync(path.join(DIST_DIR, 'blog'))) {
+    fail('index-coverage', 'Upstream blog is outside the PDF index policy');
+  }
   const files = listDistHtml();
   if (files.length === 0) {
     fail('audit', 'no HTML files found in dist/');

@@ -26,12 +26,17 @@ function fixture(
   localized?: 'covered' | 'missing',
   localizedBody = '工具',
   paused?: 'valid' | 'leaked' | 'listed' | 'alternate',
-  missingPage = false
+  missingPage = false,
+  includeBlog = false
 ) {
   const root = mkdtempSync(join(tmpdir(), 'afeiii-seo-audit-'));
   temporaryRoots.push(root);
   mkdirSync(join(root, 'scripts'));
   mkdirSync(join(root, 'dist'));
+  if (includeBlog) {
+    mkdirSync(join(root, 'dist/blog'));
+    writeFileSync(join(root, 'dist/blog/index.html'), '<html></html>');
+  }
   mkdirSync(join(root, 'src/js/i18n'), { recursive: true });
   copyFileSync(
     join(process.cwd(), 'src/js/i18n/page-routes.js'),
@@ -115,6 +120,20 @@ function fixture(
 }
 
 describe('SEO audit deployment phases', () => {
+  it('rejects the upstream blog when the host overrides EXCLUDE_PAGES', () => {
+    const result = fixture(
+      true,
+      'PDF tools',
+      'covered',
+      '工具',
+      undefined,
+      false,
+      true
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('[index-coverage] Upstream blog');
+  });
+
   it('rejects a policy page missing from both dist and sitemap', () => {
     const result = fixture(
       true,

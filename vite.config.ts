@@ -539,6 +539,10 @@ function rewriteHtmlPathsPlugin(): Plugin {
 
 export default defineConfig(() => {
   const USE_CDN = process.env.VITE_USE_CDN === 'true';
+  // Hosting can override EXCLUDE_PAGES. The upstream blog is never part
+  // of the reviewed PDF site, including builds using the legacy command.
+  const includeUpstreamBlog =
+    process.env.SITE_URL?.replace(/\/+$/, '') !== 'https://pdf.afeiii.com';
   // The service worker deduplicates by filename, so a query version cannot
   // replace a cached feedback widget. Give changed public assets new names.
   const feedbackAssets = ['css', 'js'].map((extension) => {
@@ -705,8 +709,10 @@ export default defineConfig(() => {
           'hyper-compress': resolve(__dirname, 'hyper-compress.html'),
           tools: resolve(__dirname, 'tools.html'),
           ...Object.fromEntries(
-            fs
-              .readdirSync(resolve(__dirname, 'blog'))
+            (includeUpstreamBlog
+              ? fs.readdirSync(resolve(__dirname, 'blog'))
+              : []
+            )
               .filter((f) => f.endsWith('.html'))
               .map((f) => [
                 `blog-${f.replace('.html', '')}`,
