@@ -147,6 +147,9 @@ export const changeLanguage = (lang: SupportedLanguage): void => {
 
 // Apply translations to all elements with data-i18n attribute
 export const applyTranslations = (): void => {
+  // The Markdown editor can render before initI18n. Preserve the static page until then.
+  if (!i18next.language) return;
+
   document.querySelectorAll('[data-i18n]').forEach((element) => {
     const key = element.getAttribute('data-i18n');
     if (key) {

@@ -1181,28 +1181,6 @@ details > summary .icon {
   transition: outline-offset var(--dur-1) var(--ease-out-expo);
 }
 
-/* ---- Cross-document page transitions ---- */
-
-@view-transition {
-  navigation: auto;
-}
-
-::view-transition-old(root) {
-  animation: mac-fade-in var(--dur-2) var(--ease-standard) reverse both;
-}
-
-::view-transition-new(root) {
-  animation: mac-fade-in var(--dur-3) var(--ease-standard) backwards;
-}
-
-.lp .lp-nav {
-  view-transition-name: site-nav;
-}
-
-.lp .lp-footer {
-  view-transition-name: site-footer;
-}
-
 /* ---- macOS-style activity indicator ---- */
 
 @supports (mask: radial-gradient(#000, #000)) or
@@ -1261,11 +1239,6 @@ details > summary .icon {
   .lp a.lp-cell:active,
   .copy-btn:active {
     transform: none;
-  }
-
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
   }
 
   .solid-spinner {

@@ -22,6 +22,22 @@ describe('i18n resilience on hardened browsers', () => {
     vi.unstubAllGlobals();
   });
 
+  it('preserves the page language before i18n starts', async () => {
+    const { applyTranslations } = await import('../js/i18n/i18n');
+    const root = document.documentElement;
+    const { lang, dir } = root;
+    try {
+      root.lang = 'ar';
+      root.dir = 'rtl';
+      applyTranslations();
+      expect(root.lang).toBe('ar');
+      expect(root.dir).toBe('rtl');
+    } finally {
+      root.lang = lang;
+      root.dir = dir;
+    }
+  });
+
   it('getLanguageFromUrl does not throw when localStorage access is blocked', async () => {
     blockStorage();
     const { getLanguageFromUrl } = await import('../js/i18n/i18n');
