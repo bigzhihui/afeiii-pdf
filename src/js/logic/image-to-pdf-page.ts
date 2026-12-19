@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '@/js/ui.js';
 import { downloadFile, formatBytes } from '@/js/utils/helpers.js';
@@ -100,8 +101,8 @@ function handleFiles(newFiles: FileList) {
 
   if (validFiles.length < newFiles.length) {
     showAlert(
-      'Invalid Files',
-      'Some files were skipped. Only supported image formats are allowed.'
+      t('tools:imageToPdf.messages.invalid'),
+      t('tools:imageToPdf.messages.skipped')
     );
   }
 
@@ -175,11 +176,14 @@ async function ensurePyMuPDF(): Promise<PyMuPDFInstance> {
 
 async function convertToPdf() {
   if (files.length === 0) {
-    showAlert('No Files', 'Please select at least one image file.');
+    showAlert(
+      t('tools:imageToPdf.messages.missing'),
+      t('tools:imageToPdf.messages.select')
+    );
     return;
   }
 
-  showLoader('Processing images...');
+  showLoader(t('tools:imageToPdf.messages.processing'));
 
   try {
     const quality = getSelectedQuality();
@@ -195,22 +199,27 @@ async function convertToPdf() {
       }
     }
 
-    showLoader('Loading engine...');
+    showLoader(t('tools:imageToPdf.messages.loading'));
     const mupdf = await ensurePyMuPDF();
 
-    showLoader('Converting images to PDF...');
+    showLoader(t('tools:imageToPdf.messages.converting'));
     const pdfBlob = await mupdf.imagesToPdf(processedFiles);
 
     downloadFile(pdfBlob, 'images_to_pdf.pdf');
 
-    showAlert('Success', 'PDF created successfully!', 'success', () => {
-      resetState();
-    });
+    showAlert(
+      t('common.success'),
+      t('tools:imageToPdf.messages.done'),
+      'success',
+      () => {
+        resetState();
+      }
+    );
   } catch (e: unknown) {
     console.error('[ImageToPDF]', e);
     showAlert(
-      'Conversion Error',
-      e instanceof Error ? e.message : 'Failed to convert images to PDF.'
+      t('tools:imageToPdf.messages.error'),
+      e instanceof Error ? e.message : t('tools:imageToPdf.messages.failed')
     );
   } finally {
     hideLoader();

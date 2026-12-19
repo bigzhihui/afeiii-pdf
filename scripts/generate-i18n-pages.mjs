@@ -1,3 +1,12 @@
+import { isIndexable } from './index-policy.mjs';
+import { languageNames } from '../src/js/i18n/language-names.js';
+import { chineseHelp } from './zh-tool-help.mjs';
+import {
+  hasLocalizedRoute,
+  informationPages as AFEIII_PAGES,
+  localizePageHref,
+  translationKeyForFile,
+} from '../src/js/i18n/page-routes.js';
 import fs from 'fs';
 import path from 'path';
 import { JSDOM } from 'jsdom';
@@ -18,16 +27,6 @@ const BRAND_NAME = process.env.VITE_BRAND_NAME || 'BentoPDF';
 const languages = fs.readdirSync(LOCALES_DIR).filter((file) => {
   return fs.statSync(path.join(LOCALES_DIR, file)).isDirectory();
 });
-
-const toCamelCase = (str) => {
-  return str.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
-};
-
-const KEY_MAPPING = {
-  index: 'home',
-  404: 'notFound',
-};
-const AFEIII_PAGES = new Set(['about', 'contact', 'faq', 'privacy', 'terms']);
 
 function localizeAfeiiiPage(document, page, lang) {
   if (!AFEIII_PAGES.has(page)) return;
@@ -95,6 +94,63 @@ function buildUrl(langPrefix, pagePath) {
   return langPrefix && !pagePath ? `${url}/` : url;
 }
 
+// Use the same approved alternate set in every language, including English.
+// The UI can still switch to an unlisted translation.
+function applyIndexPolicy(document, slug, lang, translatedLangs) {
+  document
+    .querySelectorAll('link[rel="alternate"][hreflang]')
+    .forEach((node) => node.remove());
+  const approved = translatedLangs.filter((l) => isIndexable(l, slug));
+  if (!approved.includes(lang)) {
+    if (slug !== '404' && slug !== 'wasm-settings') {
+      document
+        .querySelectorAll('meta[name="robots"]')
+        .forEach((node) => node.remove());
+      const robots = document.createElement('meta');
+      robots.name = 'robots';
+      robots.content = 'noindex, follow';
+      document.head.appendChild(robots);
+    }
+    return;
+  }
+  for (const alternate of [...approved, 'x-default']) {
+    const link = document.createElement('link');
+    link.rel = 'alternate';
+    link.hreflang = alternate;
+    link.href = buildUrl(
+      ['en', 'x-default'].includes(alternate) ? '' : alternate,
+      slug === 'index' ? '' : slug
+    );
+    document.head.appendChild(link);
+  }
+  if (slug === 'index') renderHomeLanguages(document, lang, approved);
+}
+
+// The interactive switcher reuses these links when JavaScript starts.
+function renderHomeLanguages(document, lang, approved) {
+  const host = document.getElementById('simple-mode-language-switcher');
+  if (!host) return;
+  const menu = document.createElement('details');
+  menu.className = 'relative';
+  const summary = document.createElement('summary');
+  summary.className = 'cursor-pointer text-sm text-gray-200';
+  summary.textContent = languageNames[lang];
+  const list = document.createElement('div');
+  list.className =
+    'absolute right-0 mt-2 max-h-64 overflow-y-auto bg-gray-800 rounded-lg shadow-xl';
+  for (const code of approved) {
+    const link = document.createElement('a');
+    link.href = buildUrl(code === 'en' ? '' : code, '');
+    link.hreflang = code;
+    link.lang = code;
+    link.className = 'block px-4 py-2 text-sm text-gray-200 hover:bg-gray-700';
+    link.textContent = languageNames[code];
+    list.append(link);
+  }
+  menu.append(summary, list);
+  host.replaceChildren(menu);
+}
+
 function resolveTranslation(langResources, key) {
   let namespace = 'common';
   let keyPath = key;
@@ -138,27 +194,79 @@ function applyServerTranslations(document, langResources) {
     const translation = key && resolveTranslation(langResources, key);
     if (translation) element.setAttribute('aria-label', translation);
   });
-
-  localizeHelpStructuredData(document, langResources);
 }
 
-function localizeHelpStructuredData(document, resources) {
-  const tool = document
-    .querySelector('h1[data-i18n^="tools:"]')
-    ?.getAttribute('data-i18n')
-    ?.match(/^tools:(mergePdf|compressPdf)\.name$/)?.[1];
-  if (!tool || !resources.tools?.[tool]?.help) return;
-  const text = (element) => element?.textContent.replace(/\s+/g, ' ').trim();
-  const steps =
-    tool === 'mergePdf'
-      ? ['upload', 'order', 'merge', 'download']
-      : ['upload', 'algorithm', 'level', 'customize', 'download'];
+function stepHeadings(document) {
+  return [
+    ...document
+      .querySelector('[data-i18n="howItWorks.title"]')
+      .parentElement.querySelectorAll('h3'),
+  ];
+}
+
+// Keep editorial text in the static page, not in the runtime locale bundle.
+// Remove the generic fallback keys so browser startup cannot overwrite it.
+function applyChineseHelp(document, slug, tools) {
+  const { steps, faq } = chineseHelp[slug];
+  const headings = stepHeadings(document);
+  const items = [...document.querySelectorAll('.faq-list details')];
+  if (headings.length !== steps.length || items.length !== faq.length) {
+    throw new Error(`Chinese instructions or FAQ no longer match ${slug}`);
+  }
+  function setText(node, value) {
+    node.removeAttribute('data-i18n');
+    node.textContent = value;
+  }
+  headings.forEach((heading, i) => {
+    setText(heading, steps[i][0]);
+    setText(heading.parentElement.querySelector('p'), steps[i][1]);
+  });
+  items.forEach((item, i) => {
+    const [question, answer, target] = faq[i];
+    const summary = item.querySelector('summary');
+    const icon = summary.querySelector('[data-lucide]');
+    setText(summary, question);
+    if (icon) summary.append(icon);
+    const paragraph = item.querySelector('.faq-d-a');
+    setText(paragraph, answer);
+    if (!target) return;
+    const link = document.createElement('a');
+    link.className = 'text-indigo-300 underline';
+    if (target === 'guide') {
+      link.href =
+        'https://afeiii.com/guides/merge-compress-pdf/' +
+        (slug === 'compress-pdf' ? '#compress' : '#merge');
+      link.textContent = '查看样例和实测步骤';
+    } else {
+      link.href = '/' + target;
+      link.textContent = tools[translationKeyForFile(target)].name;
+    }
+    paragraph.append(' ', link);
+  });
+  const related = document.querySelector(
+    '[data-i18n="relatedTools.title"]'
+  ).parentElement;
+  for (const link of related.querySelectorAll('a[href]')) {
+    const target = link
+      .getAttribute('href')
+      .split('/')
+      .pop()
+      .replace(/\.html$/, '');
+    const entry = tools[translationKeyForFile(target)];
+    if (!entry) continue;
+    setText(link.querySelector('h3'), entry.name);
+    setText(link.querySelector('p'), entry.subtitle);
+  }
+}
+
+function localizeHelpStructuredData(document, entry) {
+  const text = (element) => element.textContent.replace(/\s+/g, ' ').trim();
   for (const script of document.querySelectorAll(
     'script[type="application/ld+json"]'
   )) {
     const data = JSON.parse(script.textContent);
     if (data['@type'] === 'FAQPage') {
-      data.mainEntity = [...document.querySelectorAll('.faq-d')].map(
+      data.mainEntity = [...document.querySelectorAll('.faq-list .faq-d')].map(
         (item) => ({
           '@type': 'Question',
           name: text(item.querySelector('.faq-d-q')),
@@ -169,22 +277,17 @@ function localizeHelpStructuredData(document, resources) {
         })
       );
     } else if (data['@type'] === 'HowTo') {
-      data.name = resolveTranslation(resources, `tools:${tool}.name`);
-      data.description = resolveTranslation(
-        resources,
-        `tools:${tool}.subtitle`
-      );
-      data.step = steps.map((step, index) => {
-        const heading = document.querySelector(
-          `[data-i18n="tools:${tool}.help.${step}Title"]`
-        );
-        return {
-          '@type': 'HowToStep',
-          position: index + 1,
-          name: text(heading),
-          text: text(heading?.parentElement.querySelector('p')),
-        };
-      });
+      data.name = entry.name;
+      data.description = entry.subtitle;
+      data.step = stepHeadings(document).map((heading, index) => ({
+        '@type': 'HowToStep',
+        position: index + 1,
+        name: text(heading),
+        text: text(heading.parentElement.querySelector('p')),
+      }));
+    } else if (data['@type'] === 'SoftwareApplication') {
+      data.name = entry.name;
+      data.description = entry.subtitle;
     } else continue;
     script.textContent = JSON.stringify(data, null, 2);
   }
@@ -338,19 +441,46 @@ function resolveToolName(translationKey, langTools) {
   return enEntry && enEntry.name ? enEntry.name : null;
 }
 
-function translationKeyForFile(filenameNoExt) {
-  return KEY_MAPPING[filenameNoExt] || toCamelCase(filenameNoExt);
+export function translatedLangsForFile(slug, translations) {
+  return languages.filter((lang) =>
+    hasLocalizedRoute(slug, lang, translations[lang]?.tools)
+  );
 }
 
-function translatedLangsForFile(filenameNoExt, translations) {
-  if (AFEIII_PAGES.has(filenameNoExt)) return ['en', 'zh'];
-  const translationKey = translationKeyForFile(filenameNoExt);
-  return languages.filter(
-    (l) =>
-      l === 'en' ||
-      filenameNoExt === 'index' ||
-      Boolean(translations[l] && translations[l].tools[translationKey])
-  );
+// Measure source coverage separately from canonical routing. A translated
+// tool card does not mean the instructions or answers have been localized.
+export function helpGaps(document, resources) {
+  const missing = new Set();
+  const steps = document.querySelector(
+    '[data-i18n="howItWorks.title"]'
+  )?.parentElement;
+  const faq = document.querySelector('.faq-list');
+  for (const [label, root] of [
+    ['steps', steps],
+    ['faq', faq],
+  ]) {
+    if (!root) continue;
+    const walker = document.createTreeWalker(root, 4); // SHOW_TEXT
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      if (!/[a-z]/i.test(text.nodeValue)) continue;
+      const key = text.parentElement
+        .closest('[data-i18n]')
+        ?.getAttribute('data-i18n');
+      if (
+        !key &&
+        document.documentElement.lang === 'zh' &&
+        /[\u4e00-\u9fff]/.test(text.nodeValue)
+      )
+        continue;
+      const value = key && resolveTranslation(resources, key);
+      if (!value?.trim() || value.trim() === text.nodeValue.trim()) {
+        missing.add(label);
+        break;
+      }
+    }
+  }
+  return [...missing];
 }
 
 export function processFileForLanguage(
@@ -374,12 +504,26 @@ export function processFileForLanguage(
 
   localizeAfeiiiPage(document, filenameNoExt, lang);
 
+  const useChineseHelp =
+    lang === 'zh' && isTranslated && Object.hasOwn(chineseHelp, filenameNoExt);
+  if (useChineseHelp) applyChineseHelp(document, filenameNoExt, tools);
+  const gaps =
+    isTranslated && translationKey && tools[translationKey]
+      ? helpGaps(document, translations[lang])
+      : [];
   applyServerTranslations(document, translations[lang]);
+  if (
+    useChineseHelp ||
+    (['mergePdf', 'compressPdf'].includes(translationKey) &&
+      tools[translationKey]?.help)
+  ) {
+    localizeHelpStructuredData(document, tools[translationKey]);
+  }
 
   let title = null;
   let description = null;
 
-  if (tools[translationKey]) {
+  if (isTranslated && translationKey && tools[translationKey]) {
     title =
       tools[translationKey].pageTitle ||
       (tools[translationKey].name
@@ -390,6 +534,8 @@ export function processFileForLanguage(
 
   if (title) {
     document.title = title;
+    const pageTitle = document.querySelector('meta[name="title"]');
+    if (useChineseHelp && pageTitle) pageTitle.content = title;
     const metaTitle = document.querySelector('meta[property="og:title"]');
     if (metaTitle) metaTitle.content = title;
     const metaTwitterTitle = document.querySelector(
@@ -415,28 +561,8 @@ export function processFileForLanguage(
     applyHomepageMetadata(document, translations[lang].common);
   }
 
-  document
-    .querySelectorAll('link[rel="alternate"][hreflang]')
-    .forEach((el) => el.remove());
-
+  applyIndexPolicy(document, filenameNoExt, lang, translatedLangs);
   const pagePath = filenameNoExt === 'index' ? '' : filenameNoExt;
-
-  if (isTranslated) {
-    translatedLangs.forEach((l) => {
-      const link = document.createElement('link');
-      link.rel = 'alternate';
-      link.hreflang = l;
-      link.href = buildUrl(l === 'en' ? '' : l, pagePath);
-      document.head.appendChild(link);
-    });
-
-    const defaultLink = document.createElement('link');
-    defaultLink.rel = 'alternate';
-    defaultLink.hreflang = 'x-default';
-    defaultLink.href = buildUrl('', pagePath);
-    document.head.appendChild(defaultLink);
-  }
-
   const englishUrl = buildUrl('', pagePath);
   const localizedUrl = buildUrl(lang, pagePath);
   const canonicalUrl = isTranslated ? localizedUrl : englishUrl;
@@ -457,69 +583,60 @@ export function processFileForLanguage(
 
   const localizedToolName = resolveToolName(translationKey, tools);
   if (localizedToolName) {
-    injectToolBreadcrumb(document, lang, localizedToolName, localizedUrl);
+    injectToolBreadcrumb(document, lang, localizedToolName, canonicalUrl);
   }
 
-  const links = document.querySelectorAll('a[href]');
-  links.forEach((link) => {
+  for (const link of document.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href');
-    if (!href) return;
+    const target = localizePageHref(href, lang, tools, BASE_PATH, languages);
+    if (href !== target) link.setAttribute('href', target);
+  }
 
-    if (
-      href.startsWith('http') ||
-      href.startsWith('//') ||
-      href.startsWith('#') ||
-      href.startsWith('mailto:') ||
-      href.startsWith('tel:') ||
-      href.startsWith('javascript:') ||
-      href.startsWith('data:') ||
-      href.startsWith('vbscript:')
-    ) {
-      return;
-    }
-
-    if (href.startsWith('/assets/') || href.includes('/assets/')) return;
-
-    if (href === '/blog' || href.startsWith('/blog/')) return;
-
-    const localPath =
-      BASE_PATH && href.startsWith(`${BASE_PATH}/`)
-        ? href.slice(BASE_PATH.length)
-        : href;
-    const informationPage = localPath
-      .replace(new RegExp(`^/?(${languages.join('|')})/`), '/')
-      .match(/^\/?(about|contact|faq|privacy|terms)(?:\.html)?([?#].*)?$/);
-    if (informationPage) {
-      link.setAttribute(
-        'href',
-        `${BASE_PATH}${lang === 'zh' ? '/zh' : ''}/${informationPage[1]}${informationPage[2] || ''}`
-      );
-      return;
-    }
-
-    const langPrefixRegex = new RegExp(
-      `^(${BASE_PATH})?/(${languages.join('|')})(/|$)`
-    );
-    if (langPrefixRegex.test(href)) return;
-
-    let newHref;
-    if (href.startsWith('/')) {
-      const pathWithoutBase = href.startsWith(BASE_PATH)
-        ? href.slice(BASE_PATH.length)
-        : href;
-      newHref = `${BASE_PATH}/${lang}${pathWithoutBase}`;
-    } else {
-      newHref = `${BASE_PATH}/${lang}/${href}`;
-    }
-
-    link.setAttribute('href', newHref);
-  });
+  // Preserve every related tool, putting fully localized suggestions first.
+  const related = document.querySelector(
+    '[data-i18n="relatedTools.title"]'
+  )?.parentElement;
+  for (const card of related?.querySelectorAll('a[href]') || []) {
+    const target = card.getAttribute('href').split('/').pop();
+    if (!isIndexable(lang, target)) card.parentElement.append(card);
+  }
 
   const result = dom.serialize();
 
   dom.window.close();
 
   fs.writeFileSync(path.join(langDir, file), result);
+  return gaps;
+}
+
+// Collections have English URLs only. Keep the links outside the grid:
+// the homepage rebuilds its cards after loading the user preferences.
+function addDirectoryLinks(document, slug) {
+  const grid = document.getElementById(
+    slug === 'index' ? 'tool-grid' : 'tools-grid'
+  );
+  const related = document.querySelector('[data-i18n="relatedTools.title"]');
+  if (!grid && !related) return;
+  const nav = document.createElement('nav');
+  nav.setAttribute('aria-label', 'Browse PDF tools');
+  nav.className = 'my-6 flex flex-wrap justify-center gap-4 text-sm';
+  const destinations = [
+    ['tools', 'All tools'],
+    ['pdf-converter', 'Convert PDF'],
+    ['pdf-editor', 'Edit PDF'],
+    ['pdf-merge-split', 'Merge and split'],
+    ['pdf-security', 'PDF security'],
+  ];
+  for (const [page, label] of destinations) {
+    if (page === slug) continue;
+    const link = document.createElement('a');
+    link.href = BASE_PATH + '/' + page;
+    link.textContent = label;
+    link.className = 'text-indigo-300 underline';
+    nav.append(link);
+  }
+  if (grid) grid.before(nav);
+  else related.parentElement.append(nav);
 }
 
 export function updateEnglishFile(filePath, originalContent, translatedLangs) {
@@ -536,26 +653,10 @@ export function updateEnglishFile(filePath, originalContent, translatedLangs) {
     applyHomepageMetadata(document, ENGLISH_COMMON);
   }
 
-  document
-    .querySelectorAll('link[rel="alternate"][hreflang]')
-    .forEach((el) => el.remove());
-
+  addDirectoryLinks(document, filenameNoExt);
+  applyIndexPolicy(document, filenameNoExt, 'en', translatedLangs);
   const pagePath = filenameNoExt === 'index' ? '' : filenameNoExt;
   const canonicalUrl = buildUrl('', pagePath);
-
-  translatedLangs.forEach((l) => {
-    const link = document.createElement('link');
-    link.rel = 'alternate';
-    link.hreflang = l;
-    link.href = buildUrl(l === 'en' ? '' : l, pagePath);
-    document.head.appendChild(link);
-  });
-
-  const defaultLink = document.createElement('link');
-  defaultLink.rel = 'alternate';
-  defaultLink.hreflang = 'x-default';
-  defaultLink.href = canonicalUrl;
-  document.head.appendChild(defaultLink);
 
   let canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) {
@@ -572,8 +673,7 @@ export function updateEnglishFile(filePath, originalContent, translatedLangs) {
 
   injectOrganizationLd(document);
 
-  const enTranslationKey =
-    KEY_MAPPING[filenameNoExt] || toCamelCase(filenameNoExt);
+  const enTranslationKey = translationKeyForFile(filenameNoExt);
   const enToolName = resolveToolName(enTranslationKey, ENGLISH_TOOLS);
   if (enToolName) {
     injectToolBreadcrumb(document, 'en', enToolName, canonicalUrl);
@@ -615,6 +715,13 @@ async function generateI18nPages() {
   }
 
   let processed = 0;
+  const incomplete = { steps: 0, faq: 0 };
+  const excluded = new Set(
+    [process.env.DISABLE_TOOLS, process.env.EXCLUDE_PAGES]
+      .join(',')
+      .split(',')
+      .map((slug) => slug.trim() + '.html')
+  );
   const total = htmlFiles.length * (languages.length - 1);
 
   for (const file of htmlFiles) {
@@ -630,7 +737,7 @@ async function generateI18nPages() {
 
       const langDir = path.join(DIST_DIR, lang);
 
-      processFileForLanguage(
+      const gaps = processFileForLanguage(
         originalContent,
         file,
         lang,
@@ -639,6 +746,12 @@ async function generateI18nPages() {
         translatedLangs
       );
 
+      if (gaps.length && !excluded.has(file)) {
+        for (const part of gaps) incomplete[part]++;
+        if (process.env.REPORT_I18N_GAPS === '1') {
+          console.warn(`[i18n] ${lang}/${file}: ${gaps.join(', ')}`);
+        }
+      }
       processed++;
       if (processed % 10 === 0 || processed === total) {
         console.log(`   Progress: ${processed}/${total} pages`);
@@ -651,6 +764,11 @@ async function generateI18nPages() {
     updateEnglishFile(filePath, originalContent, translatedLangs);
   }
 
+  if (incomplete.steps || incomplete.faq) {
+    console.warn(
+      `[i18n] Possible English fallback: steps=${incomplete.steps}, faq=${incomplete.faq}. Set REPORT_I18N_GAPS=1 for paths.`
+    );
+  }
   console.log('✅ i18n pages generated successfully!');
 }
 

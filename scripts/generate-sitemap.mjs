@@ -1,3 +1,5 @@
+import { chineseHelp } from './zh-tool-help.mjs';
+import { isIndexable } from './index-policy.mjs';
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
@@ -76,49 +78,53 @@ function generateSitemap() {
     .filter((name) => !EXCLUDED_PAGES.has(name));
 
   const projectRoot = path.resolve(__dirname, '..');
-  const lastModCache = new Map();
-  const getLastMod = (pageName) => {
-    if (lastModCache.has(pageName)) return lastModCache.get(pageName);
-    const fileName = `${pageName}.html`;
-    const candidates = [
-      path.join(projectRoot, 'src', 'pages', fileName),
-      path.join(projectRoot, fileName),
+  const dates = new Map();
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: projectRoot,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  let modified;
+  try {
+    modified = new Set(git('diff', '--name-only', 'HEAD', '--').split('\n'));
+  } catch {
+    // A source archive may have no Git metadata.
+  }
+
+  function sourceDate(file) {
+    if (dates.has(file)) return dates.get(file);
+    const full = path.join(projectRoot, file);
+    if (!fs.existsSync(full)) return '';
+    let date;
+    if (modified && !modified.has(file)) {
+      try {
+        date = git('log', '-1', '--format=%cI', '--', file).slice(0, 10);
+      } catch {
+        // Use source timestamps if history is unavailable.
+      }
+    }
+    date ||= fs.statSync(full).mtime.toISOString().slice(0, 10);
+    dates.set(file, date);
+    return date;
+  }
+
+  function getLastMod(page, lang) {
+    const sources = [
+      sourceDate('src/pages/' + page + '.html') || sourceDate(page + '.html'),
     ];
-    let iso = null;
-    for (const sourcePath of candidates) {
-      if (!fs.existsSync(sourcePath)) continue;
-      try {
-        const out = execFileSync(
-          'git',
-          ['log', '-1', '--format=%cI', '--', sourcePath],
-          { cwd: projectRoot, encoding: 'utf-8' }
-        ).trim();
-        if (out) iso = out.slice(0, 10);
-      } catch {
-        iso = null;
-      }
-      if (!iso) {
-        try {
-          iso = fs.statSync(sourcePath).mtime.toISOString().slice(0, 10);
-        } catch {
-          iso = null;
-        }
-      }
-      break;
+    if (page === 'index' || page === 'tools') {
+      sources.push(sourceDate('src/js/config/tools.ts'));
     }
-    if (!iso) {
-      try {
-        iso = fs
-          .statSync(path.join(DIST_DIR, fileName))
-          .mtime.toISOString()
-          .slice(0, 10);
-      } catch {
-        iso = new Date().toISOString().slice(0, 10);
-      }
+    if (lang !== 'en' || page === 'index') {
+      sources.push(sourceDate('public/locales/' + lang + '/common.json'));
+      sources.push(sourceDate('public/locales/' + lang + '/tools.json'));
     }
-    lastModCache.set(pageName, iso);
-    return iso;
-  };
+    if (lang === 'zh' && Object.hasOwn(chineseHelp, page)) {
+      sources.push(sourceDate('scripts/zh-tool-help.mjs'));
+    }
+    return sources.sort().pop();
+  }
 
   let sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -127,8 +133,8 @@ function generateSitemap() {
   let canonicalCount = 0;
   for (const pageName of htmlFiles) {
     const priority = getPriority(pageName);
-    const lastmod = getLastMod(pageName);
     for (const lang of languages) {
+      if (!isIndexable(lang, pageName)) continue;
       const file = path.join(
         DIST_DIR,
         lang === 'en' ? '' : lang,
@@ -143,9 +149,10 @@ function generateSitemap() {
       // Untranslated generated pages canonicalize to English. Only list the
       // real, self-canonical language URLs; their HTML keeps hreflang links.
       if (canonical !== url) continue;
+      const lastmod = getLastMod(pageName, lang);
       sitemap += `  <url>
     <loc>${url}</loc>
-    <lastmod>${lastmod}</lastmod>
+    ${lastmod ? '<lastmod>' + lastmod + '</lastmod>' : ''}
     <priority>${priority}</priority>
   </url>
 `;
@@ -155,7 +162,13 @@ function generateSitemap() {
 
   const blogDir = path.join(DIST_DIR, 'blog');
   let blogCount = 0;
-  if (fs.existsSync(blogDir)) {
+  if (
+    fs.existsSync(blogDir) &&
+    !(process.env.EXCLUDE_PAGES || '')
+      .split(',')
+      .map((s) => s.trim())
+      .includes('blog')
+  ) {
     const blogFiles = fs
       .readdirSync(blogDir)
       .filter((file) => file.endsWith('.html'))

@@ -87,7 +87,10 @@ describe('Arabic generated pages', () => {
         }
         const faqLink = d.querySelector('.faq-list a');
         expect(faqLink).not.toBeNull();
-        expect(faqLink.getAttribute('href')).toMatch(/^\/ar\//);
+        // Only the editor tools have Arabic routes, not the English size guide.
+        expect(faqLink.getAttribute('href')).toBe(
+          tool === 'merge' ? '/ar/page-numbers' : '/compress-pdf-to-1mb'
+        );
         expect(faqLink.textContent).toMatch(/[\u0600-\u06ff]/);
         const schema = [
           ...d.querySelectorAll('script[type="application/ld+json"]'),

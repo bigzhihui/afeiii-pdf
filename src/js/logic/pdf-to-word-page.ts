@@ -70,9 +70,9 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const arrayBuffer = await readFileAsArrayBuffer(file);
           const pdfDoc = await getPDFDocument({ data: arrayBuffer }).promise;
-          metaSpan.textContent = `${formatBytes(file.size)} • ${pdfDoc.numPages} pages`;
+          metaSpan.textContent = `${formatBytes(file.size)} • ${pdfDoc.numPages} ${t('common.pages')}`;
         } catch {
-          metaSpan.textContent = `${formatBytes(file.size)} • Could not load page count`;
+          metaSpan.textContent = `${formatBytes(file.size)} • ${t('tools:pdfToWord.messages.pagesUnknown')}`;
         }
       }
 
@@ -97,20 +97,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const convert = async () => {
     try {
       if (state.files.length === 0) {
-        showAlert('No Files', 'Please select at least one PDF file.');
+        showAlert(
+          t('tools:pdfToWord.messages.missing'),
+          t('tools:pdfToWord.messages.select')
+        );
         return;
       }
 
-      showLoader('Loading PDF converter...');
+      showLoader(t('tools:pdfToWord.messages.loading'));
       const pymupdf = await loadPyMuPDF();
 
       hideLoader();
       state.files = await batchDecryptIfNeeded(state.files);
-      showLoader('Converting...');
+      showLoader(t('tools:pdfToWord.messages.converting'));
 
       if (state.files.length === 1) {
         const file = state.files[0];
-        showLoader(`Converting ${file.name}...`);
+        showLoader(t('tools:pdfToWord.messages.progress', { name: file.name }));
 
         const docxBlob = await pymupdf.pdfToDocx(file);
         const outName = file.name.replace(/\.pdf$/i, '') + '.docx';
@@ -119,8 +122,8 @@ document.addEventListener('DOMContentLoaded', () => {
         hideLoader();
 
         showAlert(
-          'Conversion Complete',
-          `Successfully converted ${file.name} to DOCX.`,
+          t('tools:pdfToWord.messages.done'),
+          t('tools:pdfToWord.messages.saved', { name: file.name }),
           'success',
           () => resetState()
         );
@@ -132,7 +135,11 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 0; i < state.files.length; i++) {
           const file = state.files[i];
           showLoader(
-            `Converting ${i + 1}/${state.files.length}: ${file.name}...`
+            t('tools:pdfToWord.messages.batch', {
+              current: i + 1,
+              total: state.files.length,
+              name: file.name,
+            })
           );
 
           const docxBlob = await pymupdf.pdfToDocx(file);
@@ -145,15 +152,17 @@ document.addEventListener('DOMContentLoaded', () => {
           zip.file(zipEntryName, arrayBuffer);
         }
 
-        showLoader('Creating ZIP archive...');
+        showLoader(t('tools:pdfToWord.messages.zipping'));
         const zipBlob = await zip.generateAsync({ type: 'blob' });
 
         downloadFile(zipBlob, 'converted-documents.zip');
         hideLoader();
 
         showAlert(
-          'Conversion Complete',
-          `Successfully converted ${state.files.length} PDF(s) to DOCX.`,
+          t('tools:pdfToWord.messages.done'),
+          t('tools:pdfToWord.messages.batchDone', {
+            total: state.files.length,
+          }),
           'success',
           () => resetState()
         );
@@ -161,8 +170,10 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e: unknown) {
       hideLoader();
       showAlert(
-        'Error',
-        `An error occurred during conversion. Error: ${e instanceof Error ? e.message : String(e)}`
+        t('common.error'),
+        t('tools:pdfToWord.messages.failed', {
+          error: e instanceof Error ? e.message : String(e),
+        })
       );
     }
   };

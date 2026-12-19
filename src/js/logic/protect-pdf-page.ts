@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { showAlert } from '../ui.js';
 import {
   downloadFile,
@@ -93,7 +94,10 @@ function handleFileSelect(files: FileList | null) {
 
 async function encryptPdf() {
   if (!pageState.file) {
-    showAlert('No File', 'Please upload a PDF file first.');
+    showAlert(
+      t('tools:protectPdf.messages.missing'),
+      t('tools:protectPdf.messages.select')
+    );
     return;
   }
 
@@ -105,7 +109,10 @@ async function encryptPdf() {
       ?.value || '';
 
   if (!userPassword) {
-    showAlert('Input Required', 'Please enter a user password.');
+    showAlert(
+      t('tools:protectPdf.messages.required'),
+      t('tools:protectPdf.messages.password')
+    );
     return;
   }
 
@@ -121,18 +128,20 @@ async function encryptPdf() {
 
   try {
     if (loaderModal) loaderModal.classList.remove('hidden');
-    if (loaderText) loaderText.textContent = 'Initializing encryption...';
+    if (loaderText)
+      loaderText.textContent = t('tools:protectPdf.messages.loading');
 
     qpdf = await initializeQpdf();
 
-    if (loaderText) loaderText.textContent = 'Reading PDF...';
+    if (loaderText)
+      loaderText.textContent = t('tools:protectPdf.messages.reading');
     const fileBuffer = await readFileAsArrayBuffer(pageState.file);
     const uint8Array = new Uint8Array(fileBuffer as ArrayBuffer);
 
     qpdf.FS.writeFile(inputPath, uint8Array);
 
     if (loaderText)
-      loaderText.textContent = 'Encrypting PDF with 256-bit AES...';
+      loaderText.textContent = t('tools:protectPdf.messages.processing');
 
     const args = [inputPath, '--encrypt', userPassword, ownerPassword, '256'];
 
@@ -163,11 +172,12 @@ async function encryptPdf() {
       );
     }
 
-    if (loaderText) loaderText.textContent = 'Preparing download...';
+    if (loaderText)
+      loaderText.textContent = t('tools:protectPdf.messages.preparing');
     const outputFile = qpdf.FS.readFile(outputPath, { encoding: 'binary' });
 
     if (!outputFile || outputFile.length === 0) {
-      throw new Error('Encryption resulted in an empty file.');
+      throw new Error(t('tools:protectPdf.messages.empty'));
     }
 
     const blob = new Blob([new Uint8Array(outputFile)], {
@@ -177,21 +187,25 @@ async function encryptPdf() {
 
     if (loaderModal) loaderModal.classList.add('hidden');
 
-    let successMessage = 'PDF encrypted successfully with 256-bit AES!';
+    let successMessage = t('tools:protectPdf.messages.done');
     if (!hasDistinctOwnerPassword) {
-      successMessage +=
-        ' Note: Without a separate owner password, the PDF has no usage restrictions.';
+      successMessage += t('tools:protectPdf.messages.note');
     }
 
-    showAlert('Success', successMessage, 'success', () => {
+    showAlert(t('common.success'), successMessage, 'success', () => {
       resetState();
     });
   } catch (error: unknown) {
     console.error('Error during PDF encryption:', error);
     if (loaderModal) loaderModal.classList.add('hidden');
     showAlert(
-      'Encryption Failed',
-      `An error occurred: ${error instanceof Error ? error.message : 'The PDF might be corrupted.'}`
+      t('tools:protectPdf.messages.failed'),
+      t('tools:protectPdf.messages.error', {
+        error:
+          error instanceof Error
+            ? error.message
+            : t('tools:protectPdf.messages.corrupted'),
+      })
     );
   } finally {
     try {

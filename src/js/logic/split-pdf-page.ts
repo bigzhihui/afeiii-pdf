@@ -112,10 +112,13 @@ document.addEventListener('DOMContentLoaded', () => {
           result.pdf.destroy();
           state.files[0] = result.file;
           state.pdfDoc = await loadPdfDocument(result.bytes);
-          metaSpan.textContent = `${formatBytes(file.size)} • ${pageCount} pages`;
+          metaSpan.textContent = `${formatBytes(file.size)} • ${pageCount} ${t('common.pages')}`;
         } catch (error) {
           console.error('Error loading PDF:', error);
-          showAlert('Error', 'Failed to load PDF file.');
+          showAlert(
+            t('common.error'),
+            t('tools:splitPdf.messages.loadingFailed')
+          );
           state.files = [];
           updateUI();
           return;
@@ -142,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Cleanup any previous lazy loading observers
     cleanupLazyRendering();
 
-    showLoader('Rendering page previews...');
+    showLoader(t('tools:splitPdf.messages.preview'));
 
     try {
       if (!state.pdfDoc) {
@@ -152,13 +155,13 @@ document.addEventListener('DOMContentLoaded', () => {
           hideLoader();
           const result = await loadPdfWithPasswordPrompt(file);
           if (!result) {
-            showLoader('Rendering page previews...');
+            showLoader(t('tools:splitPdf.messages.preview'));
             throw new Error('No PDF document loaded');
           }
           result.pdf.destroy();
           state.files[0] = result.file;
           state.pdfDoc = await loadPdfDocument(result.bytes);
-          showLoader('Rendering page previews...');
+          showLoader(t('tools:splitPdf.messages.preview'));
         } else {
           throw new Error('No PDF document loaded');
         }
@@ -221,7 +224,9 @@ document.addEventListener('DOMContentLoaded', () => {
         useLazyLoading: true,
         lazyLoadMargin: '400px',
         onProgress: (current, total) => {
-          showLoader(`Rendering page previews: ${current}/${total}`);
+          showLoader(
+            t('tools:splitPdf.messages.previewProgress', { current, total })
+          );
         },
         onBatchComplete: () => {
           createIcons({ icons });
@@ -231,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
       initPagePreview(container, pdf);
     } catch (error) {
       console.error('Error rendering visual selector:', error);
-      showAlert('Error', 'Failed to render page previews.');
+      showAlert(t('common.error'), t('tools:splitPdf.messages.previewFailed'));
       // Reset the flag on error so the user can try again.
       visualSelectorRendered = false;
     } finally {
@@ -301,13 +306,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ) as HTMLInputElement | null
       )?.value === 'separate';
 
-    showLoader('Splitting PDF...');
+    showLoader(t('tools:splitPdf.messages.splitting'));
 
     let qpdf: QpdfInstanceExtended | null = null;
     const inputPath = '/split-input.pdf';
 
     try {
-      if (!state.pdfDoc) throw new Error('No PDF document loaded.');
+      if (!state.pdfDoc) throw new Error(t('tools:splitPdf.messages.missing'));
       const srcDoc = state.pdfDoc;
 
       const totalPages = srcDoc.getPageCount();
@@ -339,13 +344,20 @@ document.addEventListener('DOMContentLoaded', () => {
           const pageRangeInput = (
             document.getElementById('page-range') as HTMLInputElement
           ).value;
-          if (!pageRangeInput) throw new Error('Choose a valid page range.');
+          if (!pageRangeInput)
+            throw new Error(t('tools:splitPdf.messages.invalidRange'));
 
-          const { groups: rangeGroups, indices: rangeIndices } =
-            parseRangeGroups(pageRangeInput, totalPages);
-          indicesToExtract.push(...rangeIndices);
-
-          if (oneFilePerUnit) outputGroups = rangeGroups;
+          const selection = parseRangeGroups(pageRangeInput, totalPages);
+          if (selection.invalidPart) {
+            throw new Error(
+              t('tools:splitPdf.messages.invalidPart', {
+                part: selection.invalidPart,
+                totalPages,
+              })
+            );
+          }
+          indicesToExtract = selection.indices;
+          if (oneFilePerUnit) outputGroups = selection.groups;
           break;
         }
 
@@ -354,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'input[name="even-odd-choice"]:checked'
           ) as HTMLInputElement;
           if (!choiceElement)
-            throw new Error('Please select even or odd pages.');
+            throw new Error(t('tools:splitPdf.messages.parity'));
           const choice = choiceElement.value === 'even' ? 'even' : 'odd';
           indicesToExtract = evenOddIndices(choice, totalPages);
           break;
@@ -404,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
           cpdf.deletePdf(pdf);
 
           if (splitPages.length === 0) {
-            throw new Error('No bookmarks found at the selected level.');
+            throw new Error(t('tools:splitPdf.messages.noBookmarks'));
           }
 
           const zip = new JSZip();
@@ -418,9 +430,14 @@ document.addEventListener('DOMContentLoaded', () => {
           const zipBlob = await zip.generateAsync({ type: 'blob' });
           downloadFile(zipBlob, 'split-by-bookmarks.zip');
           hideLoader();
-          showAlert('Success', 'PDF split successfully!', 'success', () => {
-            resetState();
-          });
+          showAlert(
+            t('common.success'),
+            t('tools:splitPdf.messages.done'),
+            'success',
+            () => {
+              resetState();
+            }
+          );
           return;
         }
 
@@ -429,7 +446,8 @@ document.addEventListener('DOMContentLoaded', () => {
             (document.getElementById('split-n-value') as HTMLInputElement)
               ?.value || '5'
           );
-          if (nValue < 1) throw new Error('N must be at least 1.');
+          if (nValue < 1)
+            throw new Error(t('tools:splitPdf.messages.invalidCount'));
 
           const zip2 = new JSZip();
           const chunks = nTimesGroups(nValue, totalPages);
@@ -442,9 +460,14 @@ document.addEventListener('DOMContentLoaded', () => {
           const zipBlob2 = await zip2.generateAsync({ type: 'blob' });
           downloadFile(zipBlob2, 'split-n-times.zip');
           hideLoader();
-          showAlert('Success', 'PDF split successfully!', 'success', () => {
-            resetState();
-          });
+          showAlert(
+            t('common.success'),
+            t('tools:splitPdf.messages.done'),
+            'success',
+            () => {
+              resetState();
+            }
+          );
           return;
         }
       }
@@ -455,7 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
         splitMode !== 'bookmarks' &&
         splitMode !== 'n-times'
       ) {
-        throw new Error('No pages were selected for splitting.');
+        throw new Error(t('tools:splitPdf.messages.noPages'));
       }
 
       if (outputGroups && outputGroups.length > 0) {
@@ -466,7 +489,7 @@ document.addEventListener('DOMContentLoaded', () => {
             groupFilename(outputGroups[0])
           );
         } else {
-          showLoader('Creating ZIP file...');
+          showLoader(t('tools:splitPdf.messages.zipping'));
           const zip = new JSZip();
           const usedNames = new Map<string, number>();
           for (const group of outputGroups) {
@@ -488,16 +511,19 @@ document.addEventListener('DOMContentLoaded', () => {
         visualSelectorRendered = false;
       }
 
-      showAlert('Success', 'PDF split successfully!', 'success', () => {
-        resetState();
-      });
+      showAlert(
+        t('common.success'),
+        t('tools:splitPdf.messages.done'),
+        'success',
+        () => {
+          resetState();
+        }
+      );
     } catch (e: unknown) {
       console.error(e);
       showAlert(
-        'Error',
-        e instanceof Error
-          ? e.message
-          : 'Failed to split PDF. Please check your selection.'
+        t('common.error'),
+        e instanceof Error ? e.message : t('tools:splitPdf.messages.failed')
       );
     } finally {
       if (qpdf) {
@@ -584,12 +610,14 @@ document.addEventListener('DOMContentLoaded', () => {
         rangePanel?.classList.remove('hidden');
         outputModeWrapper?.classList.remove('hidden');
         if (outputSeparateLabel)
-          outputSeparateLabel.textContent = 'One PDF per range';
+          outputSeparateLabel.textContent = t('tools:splitPdf.ui.separate');
       } else if (mode === 'visual') {
         visualPanel?.classList.remove('hidden');
         outputModeWrapper?.classList.remove('hidden');
         if (outputSeparateLabel)
-          outputSeparateLabel.textContent = 'One PDF per page';
+          outputSeparateLabel.textContent = t(
+            'tools:splitPdf.messages.perPage'
+          );
         renderVisualSelector();
       } else if (mode === 'even-odd') {
         evenOddPanel?.classList.remove('hidden');
@@ -612,7 +640,11 @@ document.addEventListener('DOMContentLoaded', () => {
             nTimesWarning.classList.remove('hidden');
             const warningText = document.getElementById('n-times-warning-text');
             if (warningText) {
-              warningText.textContent = `The PDF has ${totalPages} pages, which is not evenly divisible by ${nValue}. The last PDF will contain ${remainder} page(s).`;
+              warningText.textContent = t('tools:splitPdf.messages.last', {
+                totalPages,
+                nValue,
+                remainder,
+              });
             }
           } else if (nTimesWarning) {
             nTimesWarning.classList.add('hidden');

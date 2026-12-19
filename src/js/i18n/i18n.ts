@@ -1,6 +1,7 @@
+import { languageNames } from './language-names.js';
+import { localizePageHref } from './page-routes.js';
 import i18next from 'i18next';
 import HttpBackend from 'i18next-http-backend';
-import { getStoredItem, setStoredItem } from '../utils/safe-storage.js';
 import enCommon from '../../../public/locales/en/common.json';
 import enTools from '../../../public/locales/en/tools.json';
 
@@ -31,36 +32,13 @@ export const supportedLanguages = [
 ] as const;
 export type SupportedLanguage = (typeof supportedLanguages)[number];
 
-export const languageNames: Record<SupportedLanguage, string> = {
-  en: 'English',
-  ar: 'العربية',
-  be: 'Беларуская',
-  ru: 'Русский',
-  fr: 'Français',
-  de: 'Deutsch',
-  es: 'Español',
-  zh: '中文',
-  'zh-TW': '繁體中文（台灣）',
-  vi: 'Tiếng Việt',
-  tr: 'Türkçe',
-  id: 'Bahasa Indonesia',
-  it: 'Italiano',
-  pt: 'Português',
-  pl: 'Polski',
-  nl: 'Nederlands',
-  da: 'Dansk',
-  sv: 'Svenska',
-  ko: '한국어',
-  ja: '日本語',
-  uk: 'Українська',
-  sk: 'Slovenčina',
-};
+export { languageNames };
 
 export const getLanguageFromUrl = (): SupportedLanguage => {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
   let path = window.location.pathname;
 
-  if (basePath && basePath !== '/' && path.startsWith(basePath)) {
+  if (basePath && path.startsWith(basePath + '/')) {
     path = path.slice(basePath.length) || '/';
   }
 
@@ -78,41 +56,7 @@ export const getLanguageFromUrl = (): SupportedLanguage => {
     return langMatch[1] as SupportedLanguage;
   }
 
-  if (
-    typeof document !== 'undefined' &&
-    document.documentElement.hasAttribute('data-afeiii-page')
-  ) {
-    const pageLang = document.documentElement.lang;
-    if (pageLang === 'en' || pageLang === 'zh') return pageLang;
-  }
-
-  const storedLang = getStoredItem('i18nextLng');
-  if (
-    storedLang &&
-    supportedLanguages.includes(storedLang as SupportedLanguage)
-  ) {
-    return storedLang as SupportedLanguage;
-  }
-
-  // Check browser language preferences
-  if (typeof navigator !== 'undefined' && navigator.languages) {
-    for (const lang of navigator.languages) {
-      if (supportedLanguages.includes(lang as SupportedLanguage)) {
-        return lang as SupportedLanguage;
-      }
-
-      const primaryLang = lang.split('-')[0];
-      if (supportedLanguages.includes(primaryLang as SupportedLanguage)) {
-        return primaryLang as SupportedLanguage;
-      }
-    }
-  }
-
-  const envLang = import.meta.env?.VITE_DEFAULT_LANGUAGE;
-  if (envLang && supportedLanguages.includes(envLang as SupportedLanguage)) {
-    return envLang as SupportedLanguage;
-  }
-
+  // Unprefixed pages are the English members of the hreflang groups.
   return 'en';
 };
 
@@ -122,8 +66,6 @@ export const initI18n = async (): Promise<typeof i18next> => {
   if (initialized) return i18next;
 
   const currentLang = getLanguageFromUrl();
-
-  setStoredItem('i18nextLng', currentLang);
 
   await i18next.use(HttpBackend).init({
     lng: currentLang,
@@ -159,12 +101,11 @@ export const t = (key: string, options?: Record<string, unknown>): string => {
 
 export const changeLanguage = (lang: SupportedLanguage): void => {
   if (!supportedLanguages.includes(lang)) return;
-  setStoredItem('i18nextLng', lang);
 
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
   let relativePath = window.location.pathname;
 
-  if (basePath && basePath !== '/' && relativePath.startsWith(basePath)) {
+  if (basePath && relativePath.startsWith(basePath + '/')) {
     relativePath = relativePath.slice(basePath.length) || '/';
   }
 
@@ -251,78 +192,22 @@ export const applyTranslations = (): void => {
 };
 
 export const rewriteLinks = (): void => {
-  const currentLang = getLanguageFromUrl();
-  if (currentLang === 'en') return;
-
-  const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-  const links = document.querySelectorAll('a[href]');
-
-  links.forEach((link) => {
+  const lang = getLanguageFromUrl();
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const tools = i18next.getResourceBundle(lang, 'tools');
+  // A failed locale download must not erase the pre-rendered language links.
+  if (!tools) return;
+  document.querySelectorAll('a[href]').forEach((link) => {
     const href = link.getAttribute('href');
     if (!href) return;
-
-    if (
-      href.startsWith('http') ||
-      href.startsWith('//') ||
-      href.startsWith('mailto:') ||
-      href.startsWith('tel:') ||
-      href.startsWith('#') ||
-      href.startsWith('javascript:') ||
-      href.startsWith('data:') ||
-      href.startsWith('vbscript:')
-    ) {
-      return;
-    }
-
-    if (href.includes('/assets/')) {
-      return;
-    }
-
-    const localPath =
-      basePath && href.startsWith(`${basePath}/`)
-        ? href.slice(basePath.length)
-        : href;
-    const informationPage = localPath
-      .replace(new RegExp(`^/?(${supportedLanguages.join('|')})/`), '/')
-      .match(/^\/?(about|contact|faq|privacy|terms)(?:\.html)?([?#].*)?$/);
-    if (informationPage) {
-      link.setAttribute(
-        'href',
-        `${basePath}${currentLang === 'zh' ? '/zh' : ''}/${informationPage[1]}${informationPage[2] || ''}`
-      );
-      return;
-    }
-
-    const langPrefixRegex = new RegExp(
-      `^(${basePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?/?(en|ar|fr|es|de|zh|zh-TW|vi|tr|id|it|pt|nl|be|da|ko|sv|ru|ja|uk|sk|pl)(/|$)`
+    const target = localizePageHref(
+      href,
+      lang,
+      tools,
+      base,
+      supportedLanguages
     );
-    if (langPrefixRegex.test(href)) {
-      return;
-    }
-
-    let newHref: string;
-    if (basePath && basePath !== '/' && href.startsWith(basePath)) {
-      const pathAfterBase = href.slice(basePath.length);
-      newHref = `${basePath}/${currentLang}${pathAfterBase}`;
-    } else if (href.startsWith('/')) {
-      if (basePath && basePath !== '/') {
-        newHref = `${basePath}/${currentLang}${href}`;
-      } else {
-        newHref = `/${currentLang}${href}`;
-      }
-    } else if (href === '' || href === 'index.html') {
-      if (basePath && basePath !== '/') {
-        newHref = `${basePath}/${currentLang}/`;
-      } else {
-        newHref = `/${currentLang}/`;
-      }
-    } else {
-      newHref = `/${currentLang}/${href}`;
-    }
-
-    newHref = newHref.replace(/([^:])\/+/g, '$1/');
-
-    link.setAttribute('href', newHref);
+    if (target !== href) link.setAttribute('href', target);
   });
 };
 

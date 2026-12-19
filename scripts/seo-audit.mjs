@@ -1,3 +1,9 @@
+import { indexableFiles, isIndexable } from './index-policy.mjs';
+import {
+  hasLocalizedRoute,
+  informationPages as AFEIII_PAGES,
+  localizePageHref,
+} from '../src/js/i18n/page-routes.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -15,14 +21,13 @@ const SITE_URL = (process.env.SITE_URL || 'https://www.bentopdf.com').replace(
 const BASE_PATH = (process.env.BASE_URL || '/').replace(/\/$/, '');
 const HOST = new URL(SITE_URL).hostname;
 
-const NOINDEX_ALLOWLIST = new Set(['404.html', 'wasm-settings.html']);
+const SYSTEM_PAGES = new Set(['404.html', 'wasm-settings.html']);
 const SKIP_DIRS = new Set([
   'assets',
   'docs',
   'pdfjs-viewer',
   'pdfjs-annotation-viewer',
 ]);
-const AFEIII_PAGES = new Set(['about', 'contact', 'faq', 'privacy', 'terms']);
 const EXCLUDED_PAGES = new Set(
   `${process.env.DISABLE_TOOLS || ''},${process.env.EXCLUDE_PAGES || ''}`
     .split(',')
@@ -105,10 +110,6 @@ const LOCALE_DIRS = new Set(
     .filter((d) => fs.statSync(path.join(LOCALES_DIR, d)).isDirectory())
 );
 
-const KEY_MAPPING = { index: 'home', 404: 'notFound' };
-const toCamelCase = (str) =>
-  str.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
-
 const toolsByLang = {};
 for (const lang of LOCALE_DIRS) {
   const toolsPath = path.join(LOCALES_DIR, lang, 'tools.json');
@@ -122,22 +123,26 @@ function expectedCanonicalForFile(rel) {
   const fileName = parts.pop();
   const baseName = fileName.replace(/\.html$/, '');
   const slug = baseName === 'index' ? '' : baseName;
-  const translationKey = KEY_MAPPING[baseName] || toCamelCase(baseName);
   const segments = [SITE_URL];
   if (BASE_PATH) segments.push(BASE_PATH.replace(/^\//, ''));
   for (const dir of parts) {
     if (dir === 'blog') {
       segments.push(dir);
     } else if (LOCALE_DIRS.has(dir)) {
-      const translated =
-        baseName === 'index' ||
-        (AFEIII_PAGES.has(baseName) && dir === 'zh') ||
-        Boolean(toolsByLang[dir] && toolsByLang[dir][translationKey]);
-      if (translated) segments.push(dir);
+      if (hasLocalizedRoute(baseName, dir, toolsByLang[dir]))
+        segments.push(dir);
     }
   }
   if (slug) segments.push(slug);
   return segments.join('/').replace(/\/+$/, '') || SITE_URL;
+}
+
+// Blog pages, when explicitly enabled outside the Pages build, are generated separately.
+function expectedIndex(file) {
+  const [dir] = file.rel.split('/');
+  if (dir === 'blog') return true;
+  const lang = LOCALE_DIRS.has(dir) ? dir : 'en';
+  return isIndexable(lang, path.basename(file.rel, '.html'));
 }
 
 function auditHtml(file, knownSlugs) {
@@ -149,6 +154,26 @@ function auditHtml(file, knownSlugs) {
       'tool-links',
       `${file.rel}: empty tool grid leaves discovery dependent on JavaScript`
     );
+  }
+
+  if (isLocalized) {
+    const lang = file.rel.split('/')[0];
+    const internal = findAll(html, /<a\b[^>]*\shref=["']([^"']+)["']/g);
+    for (const href of new Set(internal)) {
+      const expected = localizePageHref(
+        href,
+        lang,
+        toolsByLang[lang],
+        BASE_PATH,
+        [...LOCALE_DIRS]
+      );
+      if (href !== expected) {
+        fail(
+          'localized-link',
+          `${file.rel}: ${href} should link to ${expected}`
+        );
+      }
+    }
   }
 
   if (!isLocalized && /[—–]/.test(html)) {
@@ -225,20 +250,21 @@ function auditHtml(file, knownSlugs) {
     }
   }
 
-  const robots = findOne(
+  const indexed = expectedIndex(file);
+  const directives = findAll(
     html,
-    /<meta[^>]+name=["']robots["'][^>]*content=["']([^"']+)["']/i
+    /<meta\b[^>]*\bname=["']robots["'][^>]*\bcontent=["']([^"']*)["']/gi
   );
-  if (
-    robots &&
-    /noindex/i.test(robots) &&
-    !NOINDEX_ALLOWLIST.has(file.rel) &&
-    !NOINDEX_ALLOWLIST.has(path.basename(file.rel))
-  ) {
-    fail(
-      'robots',
-      `${file.rel}: noindex on indexable page (robots="${robots}")`
-    );
+  const noindex = directives.some((value) => /\b(noindex|none)\b/i.test(value));
+  if (directives.length > 1) {
+    fail('robots', file.rel + ': multiple robots directives');
+  }
+  if (indexed && noindex) {
+    fail('robots', file.rel + ': noindex on approved page');
+  } else if (!indexed && SYSTEM_PAGES.has(path.basename(file.rel))) {
+    if (!noindex) fail('robots', file.rel + ': expected noindex');
+  } else if (!indexed && !/^noindex,\s*follow$/i.test(directives[0] || '')) {
+    fail('robots', file.rel + ': expected noindex, follow');
   }
 
   const emptyI18n = html.match(/<span[^>]*data-i18n="[^"]+"[^>]*><\/span>/g);
@@ -259,27 +285,34 @@ function auditHtml(file, knownSlugs) {
       /<link[^>]+rel=["']alternate["'][^>]*hreflang=["'][^"']+["'][^>]*>/g
     ),
   ].map((m) => m[0]);
-  for (const tag of hreflangTags) {
-    const m = tag.match(/href=["']([^"']+)["']/);
-    if (!m) continue;
-    try {
-      const url = new URL(m[1]);
-      if (url.hostname !== HOST) {
-        fail(
-          'hreflang',
-          `${file.rel}: hreflang href host "${url.hostname}" != expected "${HOST}"`
-        );
+  if (!file.rel.startsWith('blog/')) {
+    const slug = path.basename(file.rel, '.html');
+    const expected = new Map();
+    if (indexed) {
+      for (const lang of LOCALE_DIRS) {
+        if (!isIndexable(lang, slug)) continue;
+        const prefix = lang === 'en' ? '' : '/' + lang;
+        const suffix = slug === 'index' ? (prefix ? '/' : '') : '/' + slug;
+        expected.set(lang, SITE_URL + BASE_PATH + prefix + suffix);
       }
-      const trimmed = url.pathname.replace(/^\/|\/$/g, '');
-      if (LOCALE_DIRS.has(trimmed) && !url.pathname.endsWith('/')) {
-        fail(
-          'hreflang',
-          `${file.rel}: language-home hreflang "${m[1]}" must end with "/" (the server 301s the slashless form)`
-        );
-      }
-    } catch {
-      fail('hreflang', `${file.rel}: hreflang href "${m[1]}" not a valid URL`);
+      expected.set('x-default', expected.get('en'));
     }
+    for (const tag of hreflangTags) {
+      const lang = findOne(tag, /\bhreflang=["']([^"']+)["']/);
+      const href = findOne(tag, /\bhref=["']([^"']+)["']/);
+      if (!expected.has(lang) || expected.get(lang) !== href) {
+        fail(
+          'hreflang',
+          file.rel + ': unexpected alternate ' + lang + ' ' + href
+        );
+      }
+      expected.delete(lang);
+    }
+    if (expected.size)
+      fail(
+        'hreflang',
+        file.rel + ': missing ' + [...expected.keys()].join(', ')
+      );
   }
 
   const descriptions = findAll(
@@ -385,20 +418,22 @@ function auditSitemap(files) {
     }
   }
 
-  const normalized = new Set(locs.map((url) => url.replace(/\/+$/, '')));
+  const expected = new Set();
   for (const file of files) {
-    if (NOINDEX_ALLOWLIST.has(path.basename(file.rel))) continue;
-    const html = fs.readFileSync(file.full, 'utf8');
-    const canonical = findOne(
-      html,
-      /<link[^>]+rel=["']canonical["'][^>]*href=["']([^"']+)["']/
-    );
-    if (canonical && !normalized.has(canonical.replace(/\/+$/, ''))) {
+    if (!expectedIndex(file)) continue;
+    const url =
+      expectedCanonicalForFile(file.rel) +
+      (file.rel.endsWith('/index.html') ? '/' : '');
+    expected.add(url);
+    if (!seen.has(url)) {
       fail(
         'sitemap-coverage',
-        `${file.rel}: canonical URL missing from sitemap: ${canonical}`
+        file.rel + ': canonical URL missing from sitemap: ' + url
       );
     }
+  }
+  for (const url of seen) {
+    if (!expected.has(url)) fail('sitemap', 'URL outside index policy: ' + url);
   }
 }
 
@@ -421,6 +456,12 @@ function main() {
       .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
       .map((entry) => entry.name.replace(/\.html$/, ''))
   );
+  const rendered = new Set(files.map((file) => file.rel));
+  for (const rel of indexableFiles()) {
+    if (!rendered.has(rel)) {
+      fail('index-coverage', 'Missing approved page: ' + rel);
+    }
+  }
   for (const file of files) auditHtml(file, knownSlugs);
   auditSitemap(files);
 

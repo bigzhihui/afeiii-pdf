@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { showAlert } from '../ui.js';
 import {
   downloadFile,
@@ -100,7 +101,10 @@ function handleFileSelect(files: FileList | null) {
 
 async function decryptPdf() {
   if (pageState.files.length === 0) {
-    showAlert('No File', 'Please upload at least one PDF file.');
+    showAlert(
+      t('tools:unlockPdf.messages.missing'),
+      t('tools:unlockPdf.messages.select')
+    );
     return;
   }
 
@@ -109,7 +113,10 @@ async function decryptPdf() {
   )?.value;
 
   if (!password) {
-    showAlert('Input Required', 'Please enter the PDF password.');
+    showAlert(
+      t('tools:unlockPdf.messages.required'),
+      t('tools:unlockPdf.messages.password')
+    );
     return;
   }
 
@@ -118,22 +125,26 @@ async function decryptPdf() {
 
   try {
     if (loaderModal) loaderModal.classList.remove('hidden');
-    if (loaderText) loaderText.textContent = 'Initializing decryption...';
+    if (loaderText)
+      loaderText.textContent = t('tools:unlockPdf.messages.loading');
 
     if (pageState.files.length === 1) {
       // Single file: decrypt and download directly
       const file = pageState.files[0];
-      if (loaderText) loaderText.textContent = 'Reading encrypted PDF...';
+      if (loaderText)
+        loaderText.textContent = t('tools:unlockPdf.messages.reading');
       const fileBuffer = await readFileAsArrayBuffer(file);
       const uint8Array = new Uint8Array(fileBuffer as ArrayBuffer);
 
-      if (loaderText) loaderText.textContent = 'Decrypting PDF...';
+      if (loaderText)
+        loaderText.textContent = t('tools:unlockPdf.messages.processing');
       const { bytes: decryptedBytes } = await decryptPdfBytes(
         uint8Array,
         password
       );
 
-      if (loaderText) loaderText.textContent = 'Preparing download...';
+      if (loaderText)
+        loaderText.textContent = t('tools:unlockPdf.messages.preparing');
       const blob = new Blob([decryptedBytes.slice().buffer], {
         type: 'application/pdf',
       });
@@ -141,8 +152,8 @@ async function decryptPdf() {
 
       if (loaderModal) loaderModal.classList.add('hidden');
       showAlert(
-        'Success',
-        'PDF decrypted successfully! Your download has started.',
+        t('common.success'),
+        t('tools:unlockPdf.messages.done'),
         'success',
         () => {
           resetState();
@@ -158,7 +169,11 @@ async function decryptPdf() {
         const file = pageState.files[i];
 
         if (loaderText)
-          loaderText.textContent = `Decrypting ${file.name} (${i + 1}/${pageState.files.length})...`;
+          loaderText.textContent = t('tools:unlockPdf.messages.progress', {
+            name: file.name,
+            current: i + 1,
+            total: pageState.files.length,
+          });
 
         try {
           const fileBuffer = await readFileAsArrayBuffer(file);
@@ -182,17 +197,23 @@ async function decryptPdf() {
         );
       }
 
-      if (loaderText) loaderText.textContent = 'Generating ZIP file...';
+      if (loaderText)
+        loaderText.textContent = t('tools:unlockPdf.messages.zipping');
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadFile(zipBlob, 'decrypted-pdfs.zip');
 
-      let alertMessage = `${successCount} PDF(s) decrypted successfully.`;
+      let alertMessage = t('tools:unlockPdf.messages.saved', { successCount });
       if (errorCount > 0) {
-        alertMessage += ` ${errorCount} file(s) failed.`;
+        alertMessage += t('tools:unlockPdf.messages.skipped', { errorCount });
       }
-      showAlert('Processing Complete', alertMessage, 'success', () => {
-        resetState();
-      });
+      showAlert(
+        t('tools:unlockPdf.messages.finished'),
+        alertMessage,
+        'success',
+        () => {
+          resetState();
+        }
+      );
     }
   } catch (error: unknown) {
     console.error('Error during PDF decryption:', error);
@@ -200,18 +221,20 @@ async function decryptPdf() {
     const errorMessage = error instanceof Error ? error.message : '';
     if (errorMessage === 'INVALID_PASSWORD') {
       showAlert(
-        'Incorrect Password',
-        'The password you entered is incorrect. Please try again.'
+        t('tools:unlockPdf.messages.incorrect'),
+        t('tools:unlockPdf.messages.retry')
       );
     } else if (errorMessage.includes('password')) {
       showAlert(
-        'Password Error',
-        'Unable to decrypt the PDF with the provided password.'
+        t('tools:unlockPdf.messages.passwordError'),
+        t('tools:unlockPdf.messages.wrongPassword')
       );
     } else {
       showAlert(
-        'Decryption Failed',
-        `An error occurred: ${errorMessage || 'The password you entered is wrong or the file is corrupted.'}`
+        t('tools:unlockPdf.messages.failed'),
+        t('tools:unlockPdf.messages.error', {
+          error: errorMessage || t('tools:unlockPdf.messages.corrupted'),
+        })
       );
     }
   } finally {

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 // Logic for PDF Editor Page
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
@@ -146,11 +147,14 @@ async function handleFiles(files: FileList) {
     (f) => f.type === 'application/pdf'
   );
   if (pdfFiles.length === 0) {
-    showAlert('Invalid File', 'Please upload a valid PDF file.');
+    showAlert(
+      t('tools:pdfEditor.messages.invalid'),
+      t('tools:pdfEditor.messages.select')
+    );
     return;
   }
 
-  showLoader('Loading PDF Editor...');
+  showLoader(t('tools:pdfEditor.messages.loading'));
 
   try {
     const pdfWrapper = document.getElementById('embed-pdf-wrapper');
@@ -161,7 +165,7 @@ async function handleFiles(files: FileList) {
 
     hideLoader();
     const decryptedFiles = await batchDecryptIfNeeded(pdfFiles);
-    showLoader('Loading PDF Editor...');
+    showLoader(t('tools:pdfEditor.messages.loading'));
 
     if (decryptedFiles.length === 0) {
       hideLoader();
@@ -251,7 +255,7 @@ async function handleFiles(files: FileList) {
         downloadBtn = document.createElement('button');
         downloadBtn.id = 'download-edited-pdf';
         downloadBtn.className = 'btn-gradient w-full mt-6';
-        downloadBtn.textContent = 'Download Edited PDF';
+        downloadBtn.textContent = t('tools:pdfEditor.messages.download');
         pdfWrapper.appendChild(downloadBtn);
       }
       downloadBtn.classList.remove('hidden');
@@ -307,7 +311,7 @@ async function handleFiles(files: FileList) {
           downloadFile(blob, currentFileName);
         } catch (err) {
           console.error('Error downloading PDF:', err);
-          showAlert('Error', 'Failed to download the edited PDF.');
+          showAlert(t('common.error'), t('tools:pdfEditor.messages.failed'));
         }
       };
 
@@ -334,7 +338,7 @@ async function handleFiles(files: FileList) {
     }
   } catch (error) {
     console.error('Error loading PDF Editor:', error);
-    showAlert('Error', 'Failed to load the PDF Editor.');
+    showAlert(t('common.error'), t('tools:pdfEditor.messages.loadFailed'));
   } finally {
     hideLoader();
   }

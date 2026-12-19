@@ -394,6 +394,9 @@ if (securityHeaders.length === 0) {
 // every load, and Vite's hashed assets never change.
 const rules = [
   ['/*', [...securityHeaders, '  Cache-Control: no-transform']],
+  // Embedded PDF viewers are implementation details, not search landing pages.
+  ['/pdfjs-viewer/*', ['  X-Robots-Tag: noindex']],
+  ['/pdfjs-annotation-viewer/*', ['  X-Robots-Tag: noindex']],
   ['/sw.js', ['  Cache-Control: no-cache']],
   ['/workers/*', ['  Cache-Control: no-cache']],
   ['/assets/*', ['  Cache-Control: public, max-age=31536000, immutable']],
@@ -435,7 +438,19 @@ function rebrand(path) {
     homeLanguage === 'zh'
       ? `${name} - 免费在线 PDF 合并、拆分、压缩与转换工具`
       : `${name} - Free Online PDF Merge, Split, Compress and Convert Tools`;
-  let html = original
+  // Chrome checks navigation opt-in before the linked stylesheet loads.
+  // Add it after JSDOM processing, only to site pages, never embedded viewers.
+  let html = original;
+  if (
+    original.includes('rel="canonical"') &&
+    !original.includes('@view-transition')
+  ) {
+    html = original.replace(
+      '<head>',
+      '<head><style>@view-transition { navigation: auto; }</style>'
+    );
+  }
+  html = html
     .replace(
       /<title>([\s\S]*?)<\/title>/gi,
       (_, title) => `<title>${title.replaceAll('BentoPDF', name)}</title>`

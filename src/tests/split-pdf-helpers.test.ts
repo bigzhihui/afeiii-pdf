@@ -48,28 +48,29 @@ describe('split-pdf-helpers (pure planning)', () => {
       });
     });
 
-    it('skips whitespace and empty parts', () => {
-      expect(parseRangeGroups(' 1 , , 3-4 ', 10)).toEqual({
+    it('allows spaces around separators', () => {
+      expect(parseRangeGroups(' 1 , 3 - 4 ', 10)).toEqual({
         groups: [[0], [2, 3]],
         indices: [0, 2, 3],
       });
     });
 
-    it('skips out-of-bounds, reversed, and non-numeric ranges', () => {
-      expect(parseRangeGroups('0-2, 9-5, abc, 3', 4)).toEqual({
-        groups: [[2]],
-        indices: [2],
-      });
-    });
-
-    it('skips a range whose end exceeds the page count', () => {
-      expect(parseRangeGroups('1-100', 5)).toEqual({ groups: [], indices: [] });
-    });
-
-    it('returns empty for an all-invalid input', () => {
-      expect(parseRangeGroups('99, abc', 5)).toEqual({
+    it.each([
+      ['2,7', 2],
+      ['1-3, 7', 2],
+      ['1, , 3', 2],
+      ['1,2,abc', 3],
+      ['1-4', 1],
+      ['2-1', 1],
+      ['0,3', 1],
+      ['1-2-3', 1],
+      ['1.5', 1],
+      ['1,2,', 3],
+    ])('rejects the entire selection for %s', (input, invalidPart) => {
+      expect(parseRangeGroups(input, 3)).toEqual({
         groups: [],
         indices: [],
+        invalidPart,
       });
     });
   });

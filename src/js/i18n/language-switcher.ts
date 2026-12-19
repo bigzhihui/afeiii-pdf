@@ -85,10 +85,13 @@ export const createLanguageSwitcher = (
       : 'No languages found';
   emptyState.textContent = emptyText;
 
-  const options: HTMLButtonElement[] = [];
+  const options: HTMLElement[] = [];
   availableLanguages.forEach((lang) => {
-    const option = document.createElement('button');
-    option.type = 'button';
+    const homeLink = document.querySelector<HTMLAnchorElement>(
+      '#simple-mode-language-switcher details a[hreflang="' + lang + '"]'
+    );
+    const option = homeLink ?? document.createElement('button');
+    if (option instanceof HTMLButtonElement) option.type = 'button';
     option.className = `
       w-full px-4 py-2 text-left text-sm text-gray-200
       hover:bg-gray-700 flex items-center gap-2 transition-colors
@@ -100,9 +103,17 @@ export const createLanguageSwitcher = (
 
     const name = document.createElement('span');
     name.textContent = languageNames[lang];
-    option.appendChild(name);
+    option.replaceChildren(name);
 
-    option.addEventListener('click', () => {
+    option.addEventListener('click', (event) => {
+      if (homeLink) {
+        if (
+          event instanceof MouseEvent &&
+          (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+        )
+          return;
+        event.preventDefault();
+      }
       if (lang !== currentLang) {
         changeLanguage(lang);
       }
@@ -174,7 +185,7 @@ export const injectLanguageSwitcher = (
   );
   if (simpleModeContainer) {
     const switcher = createLanguageSwitcher(availableLanguages);
-    simpleModeContainer.appendChild(switcher);
+    simpleModeContainer.replaceChildren(switcher);
     return;
   }
 

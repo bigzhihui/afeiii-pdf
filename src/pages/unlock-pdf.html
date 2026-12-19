@@ -182,20 +182,29 @@
             <label
               for="password-input"
               class="block mb-2 text-sm font-medium text-gray-300"
+              data-i18n="tools:unlockPdf.ui.password"
               >PDF Password</label
             >
             <input
               type="password"
               id="password-input"
+              data-i18n-placeholder="tools:unlockPdf.ui.placeholder"
               placeholder="Enter the PDF password"
               class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2.5"
             />
-            <p class="text-xs text-gray-500 mt-1">
+            <p
+              class="text-xs text-gray-500 mt-1"
+              data-i18n="tools:unlockPdf.ui.hint"
+            >
               Enter the password used to protect this PDF.
             </p>
           </div>
 
-          <button id="process-btn" class="btn-gradient w-full">
+          <button
+            id="process-btn"
+            class="btn-gradient w-full"
+            data-i18n="tools:unlockPdf.ui.submit"
+          >
             Decrypt PDF
           </button>
         </div>
@@ -215,7 +224,6 @@
           id="loader-text"
           class="text-white text-lg font-medium"
           data-i18n="loader.processing"
-          data-i18n="loader.processing"
         >
           Processing...
         </p>
@@ -234,13 +242,13 @@
           id="alert-title"
           class="text-xl font-bold text-white mb-2"
           data-i18n="alert.title"
-          data-i18n="alert.title"
         >
           Alert
         </h2>
         <p id="alert-message" class="text-gray-300 mb-6"></p>
         <button
           id="alert-ok"
+          data-i18n="alert.ok"
           class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
         >
           OK

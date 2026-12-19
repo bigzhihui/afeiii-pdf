@@ -55,57 +55,24 @@ describe('getLanguageFromUrl', () => {
     expect(getLanguageFromUrl()).toBe('fr');
   });
 
-  it('should return language from localStorage if URL has no language', () => {
-    window.location.pathname = '/about';
-    localStorage.setItem('i18nextLng', 'it');
-    expect(getLanguageFromUrl()).toBe('it');
-  });
+  it.each(['/', '/merge-pdf', '/about', '/unknown/', '/zh-extra/'])(
+    'keeps %s English regardless of browser, storage and site defaults',
+    (path) => {
+      window.location.pathname = path;
+      localStorage.setItem('i18nextLng', 'it');
+      Object.defineProperty(window.navigator, 'languages', {
+        value: ['zh-TW', 'de-AT'],
+        configurable: true,
+      });
+      vi.stubEnv('VITE_DEFAULT_LANGUAGE', 'vi');
+      expect(getLanguageFromUrl()).toBe('en');
+    }
+  );
 
-  it('should return exact match from navigator.languages', () => {
-    window.location.pathname = '/';
-    Object.defineProperty(window.navigator, 'languages', {
-      value: ['zh-TW', 'en-US', 'en'],
-      configurable: true,
-    });
+  it('resolves regional language URLs below the configured base', () => {
+    vi.stubEnv('BASE_URL', '/pdf/');
+    window.location.pathname = '/pdf/zh-TW/merge-pdf';
     expect(getLanguageFromUrl()).toBe('zh-TW');
-  });
-
-  it('should return primary language match from navigator.languages', () => {
-    window.location.pathname = '/';
-    // 'de-AT' is not in supportedLanguages, but we should match its primary 'de'
-    Object.defineProperty(window.navigator, 'languages', {
-      value: ['de-AT', 'en-US', 'en'],
-      configurable: true,
-    });
-    expect(getLanguageFromUrl()).toBe('de');
-  });
-
-  it('should return first matched language from navigator.languages', () => {
-    window.location.pathname = '/';
-    Object.defineProperty(window.navigator, 'languages', {
-      value: ['fr-CA', 'de-DE', 'en'],
-      configurable: true,
-    });
-    expect(getLanguageFromUrl()).toBe('fr');
-  });
-
-  it('should ignore unsupported languages in navigator.languages', () => {
-    window.location.pathname = '/';
-    Object.defineProperty(window.navigator, 'languages', {
-      value: ['xx-XX', 'es-ES'],
-      configurable: true,
-    });
-    expect(getLanguageFromUrl()).toBe('es');
-  });
-
-  it('should fallback to env variable if no earlier match', () => {
-    window.location.pathname = '/';
-    Object.defineProperty(window.navigator, 'languages', {
-      value: ['xx'],
-      configurable: true,
-    }); // unsupported
-    vi.stubEnv('VITE_DEFAULT_LANGUAGE', 'vi');
-    expect(getLanguageFromUrl()).toBe('vi');
   });
 
   it('should fallback to en if everything else fails', () => {

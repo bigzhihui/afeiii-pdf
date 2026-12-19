@@ -28,13 +28,34 @@ const whitelistPresets: Record<string, string> = {
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,()-_/@#:',
 };
 
-function updateProgress(status: string, progress: number) {
+function languageName(code: keyof typeof tesseractLanguages) {
+  return t('tools:ocrPdf.languages.' + code, {
+    defaultValue: tesseractLanguages[code],
+  });
+}
+
+// Preserve the engine's original status for other locales and unknown events.
+function progressLabel(status: string) {
+  const page = /^Processing page (\d+) of (\d+)$/.exec(status);
+  if (page) {
+    return t('tools:ocrPdf.progress.page', {
+      current: page[1],
+      total: page[2],
+      defaultValue: status,
+    });
+  }
+  const key = status === 'Loading fonts...' ? 'fonts' : status;
+  return t('tools:ocrPdf.progress.' + key, { defaultValue: status });
+}
+
+function updateProgress(rawStatus: string, progress: number) {
   const progressBar = document.getElementById('progress-bar');
   const progressStatus = document.getElementById('progress-status');
   const progressLog = document.getElementById('progress-log');
 
   if (!progressBar || !progressStatus || !progressLog) return;
 
+  const status = progressLabel(rawStatus);
   progressStatus.textContent = status;
   progressBar.style.width = `${Math.min(100, progress * 100)}%`;
 
@@ -107,7 +128,9 @@ function updateLanguageAvailabilityNotice() {
     return;
   }
 
-  const availableNames = availableEntries.map(([, name]) => name).join(', ');
+  const availableNames = availableEntries
+    .map(([code]) => languageName(code))
+    .join(', ');
   notice.classList.remove('hidden');
   notice.textContent = t('tools:ocrPdf.availabilityBundles', {
     languages: availableNames,
@@ -271,7 +294,8 @@ function populateLanguageList() {
     const label = document.createElement('label');
     label.className =
       'flex items-center gap-2 p-2 rounded-md hover:bg-gray-700 cursor-pointer';
-    label.dataset.search = `${name} ${code}`.toLowerCase();
+    const localizedName = languageName(code);
+    label.dataset.search = `${localizedName} ${name} ${code}`.toLowerCase();
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -280,7 +304,7 @@ function populateLanguageList() {
       'lang-checkbox w-4 h-4 rounded text-indigo-600 bg-gray-700 border-gray-600 focus:ring-indigo-500';
 
     label.append(checkbox);
-    label.append(document.createTextNode(' ' + name));
+    label.append(document.createTextNode(' ' + localizedName));
     langList.appendChild(label);
   });
 }
@@ -373,9 +397,9 @@ document.addEventListener('DOMContentLoaded', async function () {
       const selected = Array.from(
         langList.querySelectorAll('.lang-checkbox:checked')
       ).map(function (cb) {
-        return tesseractLanguages[
+        return languageName(
           (cb as HTMLInputElement).value as keyof typeof tesseractLanguages
-        ];
+        );
       });
 
       if (selectedLangsDisplay) {

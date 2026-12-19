@@ -17,17 +17,90 @@
   },
   "mergePdf": {
     "name": "合并 PDF",
-    "subtitle": "将多个 PDF 合并为一个文件。保留书签。",
+    "subtitle": "按顺序合并多份 PDF，可指定页码或拖动缩略图调整顺序。",
     "retainPageLabels": "保留每个文件的原始页面标签",
-    "retainPageLabelsHint": "关闭（默认）：合并后的 PDF 使用自然页码 1–N。开启：保留每个文件的原始页面标签（可能产生重复标签）。"
+    "retainPageLabelsHint": "关闭（默认）：合并后的 PDF 使用自然页码 1–N。开启：保留每个文件的原始页面标签（可能产生重复标签）。",
+    "removeDuplicateFonts": "移除重复字体",
+    "messages": {
+      "previewing": "正在生成页面预览…",
+      "previewFailed": "无法生成页面缩略图。",
+      "merging": "正在合并 PDF…",
+      "none": "请选择要合并的文件或页面。",
+      "merged": "PDF 已合并。",
+      "failed": "合并 PDF 失败。",
+      "workerFailed": "合并时出现意外错误。",
+      "invalid": "无法合并，请检查文件是否完整、是否需要密码才能打开。",
+      "loading": "正在读取 PDF…",
+      "loadFailed": "部分 PDF 无法读取。",
+      "rangeLabel": "页码（例如 1-3, 5），共 {{count}} 页",
+      "rangePlaceholder": "留空表示全部页面",
+      "removeFile": "移除文件",
+      "pageLabel": "第 {{number}} 页"
+    }
   },
   "splitPdf": {
     "name": "分割 PDF",
-    "subtitle": "将指定范围的页面提取到新 PDF 中。"
+    "subtitle": "按页码、书签或固定页数拆分 PDF，也可以看缩略图选页。",
+    "ui": {
+      "mode": "拆分方式",
+      "range": "按页码范围提取（默认）",
+      "parity": "按奇偶页拆分",
+      "all": "每页保存为一份 PDF",
+      "visual": "按缩略图选页",
+      "bookmarks": "按书签拆分",
+      "fixed": "按固定页数拆分",
+      "how": "使用方法",
+      "comma": "用英文逗号分隔页码，例如 2, 8, 14。",
+      "dash": "用短横线表示连续页码，例如 5-10。",
+      "combine": "也可以混合填写，例如 1-3, 7, 12-15。",
+      "rangeLabel": "页码范围",
+      "parityHint": "将偶数页（2、4、6…）或奇数页（1、3、5…）提取到一份新 PDF 中。",
+      "even": "偶数页",
+      "odd": "奇数页",
+      "allHint": "每一页单独保存为一份 PDF。",
+      "allZip": "所有页面打包成一个 ZIP 文件下载。",
+      "select": "点击下方缩略图选择需要提取的页面。",
+      "highlight": "选中的页面会高亮显示。",
+      "outline": "按文档中的书签位置拆分。",
+      "chooseLevel": "选择要使用的书签层级。",
+      "level": "书签层级",
+      "levels": "全部层级",
+      "level0": "第 0 级（仅顶层）",
+      "level1": "第 1 级",
+      "level2": "第 2 级",
+      "level3": "第 3 级",
+      "fixedHint": "每 N 页保存为一份 PDF，剩余页面单独保存。",
+      "perFile": "每份文件的页数（N）",
+      "output": "输出方式",
+      "single": "合成一份 PDF",
+      "separate": "每个范围一份 PDF",
+      "zip": "多份文件会打包成一个 ZIP 文件下载。",
+      "submit": "分割 PDF",
+      "example": "例如 1-5, 8, 11-13"
+    },
+    "messages": {
+      "loadingFailed": "无法读取这份 PDF。",
+      "preview": "正在生成页面预览…",
+      "previewProgress": "正在生成页面预览（{{current}}/{{total}}）",
+      "previewFailed": "无法生成页面预览。",
+      "splitting": "正在拆分 PDF…",
+      "missing": "请先选择一份 PDF。",
+      "invalidPart": "第 {{part}} 项页码有误。请填写 1 到 {{totalPages}} 之间的页码，多个范围用英文逗号隔开。",
+      "invalidRange": "请输入有效的页码范围。",
+      "parity": "请选择奇数页或偶数页。",
+      "noBookmarks": "此层级没有书签，请换一个层级。",
+      "invalidCount": "每份文件至少要有 1 页。",
+      "noPages": "请选择要拆分的页面。",
+      "failed": "拆分失败，请检查所选页面。",
+      "done": "PDF 已拆分。",
+      "zipping": "正在打包 ZIP…",
+      "perPage": "每页一份 PDF",
+      "last": "共 {{totalPages}} 页，每 {{nValue}} 页一份，最后一份有 {{remainder}} 页。"
+    }
   },
   "compressPdf": {
     "name": "压缩 PDF",
-    "subtitle": "减小您的 PDF 文件大小。",
+    "subtitle": "对比原件和压缩后的大小，按文字、照片或扫描件选择压缩方式。",
     "algorithmLabel": "压缩算法",
     "condense": "Condense（推荐）",
     "photon": "Photon（适用于图片较多的 PDF）",
@@ -37,7 +110,7 @@
     "levelLabel": "压缩级别",
     "light": "轻度（保持质量）",
     "balanced": "平衡（推荐）",
-    "aggressive": "积极（更小文件）",
+    "aggressive": "强力（文件更小）",
     "extreme": "极限（最大压缩）",
     "grayscale": "转换为灰度",
     "grayscaleHint": "通过移除颜色信息来减小文件大小",
@@ -49,11 +122,50 @@
     "removeMetadata": "移除元数据",
     "subsetFonts": "精简字体（移除未使用的字符）",
     "removeThumbnails": "移除嵌入的缩略图",
-    "compressButton": "压缩 PDF"
+    "compressButton": "压缩 PDF",
+    "messages": {
+      "runningPhoton": "正在用 Photon 压缩…",
+      "noneTitle": "未选择文件",
+      "noneMessage": "请至少选择一份 PDF。",
+      "runningCondense": "正在用 Condense 压缩…",
+      "complete": "压缩完成",
+      "withoutImageOptimization": "（部分图片格式不支持优化，已跳过图片优化）",
+      "finished": "处理完成",
+      "saved": "采用 {{method}}，文件从 {{original}} 减至 {{compressed}}，节省 {{percent}}%。",
+      "result": "采用 {{method}} 后文件没有变小。原件 {{original}}，处理后 {{compressed}}，建议保留原件。",
+      "batch": "正在批量压缩 PDF…",
+      "batchProgress": "正在压缩第 {{current}}/{{total}} 份文件：{{name}}",
+      "batchSaved": "已处理 {{count}} 份 PDF，总大小从 {{original}} 减至 {{compressed}}，节省 {{percent}}%。",
+      "batchResult": "已处理 {{count}} 份 PDF，总大小为 {{compressed}}。",
+      "error": "压缩失败，错误信息：{{error}}"
+    },
+    "help": {
+      "targetTitle": "按上传限制查看压缩建议（英文）",
+      "target100Title": "限制 100 KB",
+      "target100Text": "先检查是否只需提交表单中的一页。",
+      "target200Title": "限制 200 KB",
+      "target200Text": "压缩证件扫描件后，放大核对姓名和号码。",
+      "target500Title": "限制 500 KB",
+      "target500Text": "处理简历时，检查小字和作品链接是否还能用。",
+      "target1mTitle": "限制 1 MB",
+      "target1mText": "带照片的材料可以逐档降低图片质量，再比较大小。",
+      "target2mTitle": "限制 2 MB",
+      "target2mText": "先试平衡档，检查报告中的图例和细线。",
+      "emailTitle": "作为邮件附件发送",
+      "emailText": "先确认邮箱允许的附件总大小，再决定是否拆分。"
+    }
   },
   "pdfEditor": {
     "name": "PDF 编辑器",
-    "subtitle": "注释、高亮、涂黑、评论、添加形状/图片、搜索和查看 PDF。"
+    "subtitle": "在 PDF 上高亮段落、写批注或添加图片，下载修改后的副本。",
+    "messages": {
+      "invalid": "文件无效",
+      "select": "请选择有效的 PDF 文件。",
+      "loading": "正在加载 PDF 编辑器…",
+      "download": "下载编辑后的 PDF",
+      "failed": "无法下载编辑后的 PDF。",
+      "loadFailed": "无法加载 PDF 编辑器。"
+    }
   },
   "editPdfText": {
     "name": "编辑 PDF 文本",
@@ -376,7 +488,27 @@
   },
   "imageToPdf": {
     "name": "图片转 PDF",
-    "subtitle": "将 JPG, PNG, BMP, GIF, TIFF, PNM, PGM, PBM, PPM, PAM, JXR, JPX, JP2, PSD, SVG, HEIC, WebP 转换为 PDF。"
+    "subtitle": "将 JPG、PNG、HEIC 等图片按顺序合成一份 PDF。",
+    "ui": {
+      "quality": "图片质量",
+      "high": "高质量（文件较大）",
+      "medium": "中等质量（平衡）",
+      "low": "低质量（文件较小）",
+      "hint": "选择将图片放入 PDF 时使用的压缩程度。",
+      "submit": "转换为 PDF"
+    },
+    "messages": {
+      "invalid": "文件格式不支持",
+      "skipped": "已跳过部分文件，请检查图片格式。",
+      "missing": "未选择文件",
+      "select": "请至少选择一张图片。",
+      "processing": "正在处理图片…",
+      "loading": "正在加载转换组件…",
+      "converting": "正在将图片转换成 PDF…",
+      "done": "已生成 PDF。",
+      "error": "转换出错",
+      "failed": "无法将图片转换为 PDF。"
+    }
   },
   "pngToPdf": {
     "name": "PNG 转 PDF",
@@ -436,7 +568,7 @@
   },
   "pdfToJpg": {
     "name": "PDF 转 JPG",
-    "subtitle": "将每一页 PDF 转换为 JPG 图片。",
+    "subtitle": "将 PDF 逐页转成 JPG 图片，可调节画质，多页打包下载。",
     "imageQuality": "图像质量",
     "imageQualityExplanation": "质量越高 = 文件越大",
     "alert": {
@@ -573,18 +705,18 @@
     }
   },
   "ocrPdf": {
-    "name": "OCR PDF",
-    "subtitle": "使 PDF 可搜索和可复制。",
+    "name": "PDF 文字识别（OCR）",
+    "subtitle": "识别扫描件中的文字，下载纯文本或可搜索的 PDF。",
     "languagesInDocument": "文档中的语言",
     "searchLanguagesPlaceholder": "搜索语言...",
     "selectedLabel": "已选择：",
     "none": "无",
-    "advancedSettingsSummary": "高级设置（建议以提高准确性）",
+    "advancedSettingsSummary": "高级设置（可选）",
     "resolutionLabel": "分辨率",
     "resolutionStandard": "标准（192 DPI）",
     "resolutionHigh": "高（288 DPI）",
     "resolutionUltra": "超高（384 DPI）",
-    "binarizeLabel": "二值化图像（增强对比度以获得清晰扫描）",
+    "binarizeLabel": "转为黑白图像，增强文字与背景的对比度",
     "embedFullFontsLabel": "嵌入完整字体（文件较大，兼容性更好）",
     "whitelistPresetLabel": "字符白名单预设",
     "whitelistNone": "无（所有字符）",
@@ -606,8 +738,8 @@
     "downloadTxt": "下载为 .txt",
     "downloadSearchablePdf": "下载可搜索 PDF",
     "statusPrefix": "状态：{{status}}",
-    "availabilityInvalidConfig": "此部署未公开任何有效的 OCR 语言。请使用有效的 Tesseract 代码设置 VITE_TESSERACT_AVAILABLE_LANGUAGES 后重新构建。",
-    "availabilityBundles": "此部署捆绑了以下 OCR 语言：{{languages}}。",
+    "availabilityInvalidConfig": "暂时没有可用的识别语言，请稍后再试。",
+    "availabilityBundles": "可识别的语言：{{languages}}。",
     "noLanguagesAvailable": "此部署中没有可用的 OCR 语言。",
     "noLanguagesTitle": "未选择语言",
     "noLanguagesMessage": "请至少选择一种语言进行 OCR。",
@@ -615,7 +747,7 @@
     "noFileMessage": "请先上传 PDF 文件。",
     "languageUnavailableTitle": "OCR 语言不可用",
     "ocrErrorTitle": "OCR 错误",
-    "ocrErrorMessage": "OCR 过程中发生错误。Worker 可能加载失败。请重试。",
+    "ocrErrorMessage": "文字识别失败，请检查识别组件是否已加载，或先用一页扫描件重试。",
     "howItWorksTitle": "工作原理：",
     "extractTextLabel": "提取文本：",
     "extractTextDescription": "使用 Tesseract OCR 从扫描的图像或 PDF 中识别文本。",
@@ -624,7 +756,23 @@
     "characterFilteringLabel": "字符过滤：",
     "characterFilteringDescription": "使用白名单过滤掉不需要的字符并提高特定文档类型（发票、表单等）的准确性。",
     "multiLanguageSupportLabel": "多语言支持：",
-    "multiLanguageSupportDescription": "为包含混合语言内容的文档选择多种语言。"
+    "multiLanguageSupportDescription": "为包含混合语言内容的文档选择多种语言。",
+    "languages": {
+      "eng": "英语",
+      "chi_sim": "简体中文",
+      "chi_tra": "繁体中文",
+      "jpn": "日语",
+      "kor": "韩语"
+    },
+    "progress": {
+      "loading tesseract core": "正在加载识别引擎…",
+      "initializing tesseract": "正在初始化识别引擎…",
+      "loading language traineddata": "正在加载语言数据…",
+      "initializing api": "正在准备文字识别…",
+      "recognizing text": "正在识别文字…",
+      "fonts": "正在加载字体…",
+      "page": "正在处理第 {{current}} 页，共 {{total}} 页"
+    }
   },
   "alternateMerge": {
     "name": "交替混合页面",
@@ -1123,7 +1271,24 @@
   },
   "pdfToWord": {
     "name": "PDF 转 Word",
-    "subtitle": "将 PDF 文件转换为可编辑的 Word 文档。"
+    "subtitle": "把 PDF 转成可编辑的 DOCX 文档，支持批量转换。",
+    "ui": {
+      "submit": "转换为 DOCX"
+    },
+    "messages": {
+      "missing": "未选择文件",
+      "select": "请至少选择一份 PDF。",
+      "loading": "正在加载转换组件…",
+      "converting": "正在转换…",
+      "progress": "正在转换 {{name}}…",
+      "done": "转换完成",
+      "saved": "已将 {{name}} 转换为 DOCX。",
+      "batch": "正在转换第 {{current}}/{{total}} 份文件：{{name}}",
+      "zipping": "正在打包 ZIP…",
+      "batchDone": "已将 {{total}} 份 PDF 转换为 DOCX。",
+      "failed": "转换失败，错误信息：{{error}}",
+      "pagesUnknown": "无法读取页数"
+    }
   },
   "extractImages": {
     "name": "提取图片",
@@ -1317,10 +1482,69 @@
   },
   "unlockPdf": {
     "name": "解密 PDF",
-    "subtitle": "通过移除密码保护解锁 PDF。"
+    "subtitle": "输入已知的打开密码，为有权处理的文件另存一份免密副本。",
+    "ui": {
+      "password": "PDF 打开密码",
+      "hint": "请输入该文件原有的打开密码。",
+      "submit": "解密 PDF",
+      "placeholder": "输入 PDF 打开密码"
+    },
+    "messages": {
+      "missing": "未选择文件",
+      "select": "请至少选择一份 PDF。",
+      "required": "需要填写密码",
+      "password": "请输入 PDF 的打开密码。",
+      "loading": "正在加载解密组件…",
+      "reading": "正在读取加密的 PDF…",
+      "processing": "正在解密 PDF…",
+      "preparing": "正在准备下载…",
+      "done": "已解密，正在下载 PDF。",
+      "progress": "正在解密 {{name}}（{{current}}/{{total}}）…",
+      "zipping": "正在打包 ZIP…",
+      "saved": "成功解密 {{successCount}} 份 PDF。",
+      "skipped": " {{errorCount}} 份处理失败。",
+      "finished": "处理完成",
+      "incorrect": "密码不正确",
+      "retry": "请检查打开密码后重试。",
+      "passwordError": "密码错误",
+      "wrongPassword": "无法用此密码解密所选 PDF。",
+      "failed": "解密失败",
+      "corrupted": "密码有误或文件已损坏。",
+      "error": "错误信息：{{error}}"
+    }
   },
   "protectPdf": {
     "name": "加密 PDF",
-    "subtitle": "通过添加密码锁定您的 PDF。"
+    "subtitle": "给 PDF 设置打开密码，另存加密副本。",
+    "ui": {
+      "user": "打开密码（必填）",
+      "userHint": "收件人需要这个密码才能打开 PDF。",
+      "owner": "所有者密码（选填）",
+      "ownerHint": "如需限制使用权限，请设置与打开密码不同的密码。留空则不另设限制。",
+      "details": "加密说明",
+      "aes": "使用 256 位 AES 加密",
+      "open": "打开 PDF 时需要输入打开密码",
+      "permissions": "单独设置所有者密码后会启用权限限制",
+      "unrestricted": "未单独设置所有者密码时不限制使用权限",
+      "submit": "加密 PDF",
+      "userPlaceholder": "输入打开 PDF 所需的密码",
+      "ownerPlaceholder": "输入单独的权限管理密码（选填）"
+    },
+    "messages": {
+      "missing": "未选择文件",
+      "select": "请先选择一份 PDF。",
+      "required": "需要填写密码",
+      "password": "请输入打开密码。",
+      "loading": "正在加载加密组件…",
+      "reading": "正在读取 PDF…",
+      "processing": "正在使用 256 位 AES 加密 PDF…",
+      "preparing": "正在准备下载…",
+      "empty": "生成的加密文件为空。",
+      "done": "PDF 已使用 256 位 AES 加密。",
+      "note": " 未单独设置所有者密码，因此没有额外的使用限制。",
+      "failed": "加密失败",
+      "corrupted": "PDF 可能已损坏。",
+      "error": "错误信息：{{error}}"
+    }
   }
 }

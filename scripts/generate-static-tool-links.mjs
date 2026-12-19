@@ -1,3 +1,4 @@
+import { translationKeyForFile } from '../src/js/i18n/page-routes.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -16,11 +17,6 @@ const englishTools = JSON.parse(
     path.resolve(__dirname, '../public/locales/en/tools.json'),
     'utf8'
   )
-);
-const translationKeysByName = new Map(
-  Object.entries(englishTools)
-    .filter(([, value]) => typeof value.name === 'string')
-    .map(([key, value]) => [value.name, key])
 );
 const CATEGORY_KEYS = {
   'Popular Tools': 'popularTools',
@@ -105,11 +101,8 @@ function generate() {
     );
     for (const tool of tools) {
       toolCount++;
-      const slugKey = tool.slug.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-      const translationKey = englishTools[slugKey]?.name
-        ? slugKey
-        : translationKeysByName.get(tool.name);
-      if (!translationKey) {
+      const translationKey = translationKeyForFile(tool.slug);
+      if (!translationKey || !englishTools[translationKey]?.name) {
         throw new Error(`Missing tool translation key for ${tool.slug}`);
       }
       lines.push(

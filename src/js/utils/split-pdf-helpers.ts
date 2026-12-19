@@ -3,36 +3,24 @@ import type { QpdfInstanceExtended } from '@/types';
 export function parseRangeGroups(
   input: string,
   totalPages: number
-): { groups: number[][]; indices: number[] } {
+): { groups: number[][]; indices: number[]; invalidPart?: number } {
   const groups: number[][] = [];
   const indices: number[] = [];
 
-  for (const range of input.split(',')) {
-    const trimmedRange = range.trim();
-    if (!trimmedRange) continue;
-
-    const groupIndices: number[] = [];
-    if (trimmedRange.includes('-')) {
-      const [start, end] = trimmedRange.split('-').map(Number);
-      if (
-        isNaN(start) ||
-        isNaN(end) ||
-        start < 1 ||
-        end > totalPages ||
-        start > end
-      )
-        continue;
-      for (let i = start; i <= end; i++) groupIndices.push(i - 1);
-    } else {
-      const pageNum = Number(trimmedRange);
-      if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) continue;
-      groupIndices.push(pageNum - 1);
+  for (const [index, part] of input.split(',').entries()) {
+    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part.trim());
+    const start = Number(match?.[1]);
+    const end = Number(match?.[2] ?? start);
+    if (!match || start < 1 || end > totalPages || start > end) {
+      // Reject the entire selection before any partial output is written.
+      return { groups: [], indices: [], invalidPart: index + 1 };
     }
-
-    if (groupIndices.length > 0) {
-      groups.push(groupIndices);
-      indices.push(...groupIndices);
+    const group: number[] = [];
+    for (let i = start; i <= end; i++) {
+      group.push(i - 1);
+      indices.push(i - 1);
     }
+    groups.push(group);
   }
 
   return { groups, indices };
