@@ -74,6 +74,19 @@ if (invalidPage) {
 }
 
 const languages = readdirSync(join(repoRoot, 'public', 'locales'));
+// Pages can serve stale HTML for a removed route. Match it before asset lookup.
+const redirectsPath = join(dist, '_redirects');
+const redirectRules = new Set(
+  existsSync(redirectsPath)
+    ? readFileSync(redirectsPath, 'utf8').trimEnd().split(/\r?\n/)
+    : []
+);
+for (const locale of ['', ...languages]) {
+  const home = locale ? `/${locale}/` : '/';
+  redirectRules.add(`${home}remove-restrictions ${home} 302`);
+}
+writeFileSync(redirectsPath, [...redirectRules].join('\n') + '\n');
+
 let excludedFiles = 0;
 for (const page of excludedPages) {
   for (const language of ['', ...languages]) {

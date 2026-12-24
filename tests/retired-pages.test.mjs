@@ -42,6 +42,8 @@ test('direct Pages invocation cannot restore a retired tool with stale hosting s
     'word-to-pdf.html',
   ];
   for (const file of files) writeFileSync(join(root, 'dist', file), 'stub');
+  const redirects = join(root, 'dist/_redirects');
+  writeFileSync(redirects, '/verify /file 200\n');
   const home = join(root, 'dist/index.html');
   writeFileSync(
     home,
@@ -53,5 +55,10 @@ test('direct Pages invocation cannot restore a retired tool with stale hosting s
   });
   for (const file of files)
     assert.equal(existsSync(join(root, 'dist', file)), false, file);
+  assert.deepEqual(readFileSync(redirects, 'utf8').trim().split(/\r?\n/), [
+    '/verify /file 200',
+    '/remove-restrictions / 302',
+    '/zh/remove-restrictions /zh/ 302',
+  ]);
   assert.equal(readFileSync(home, 'utf8'), '<a href="/merge-pdf">Merge</a>');
 });
