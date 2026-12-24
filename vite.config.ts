@@ -657,7 +657,8 @@ export default defineConfig(() => {
       ),
       __BRAND_NAME__: JSON.stringify(process.env.VITE_BRAND_NAME || ''),
       __DISABLED_TOOLS__: JSON.stringify(
-        (process.env.DISABLE_TOOLS || '')
+        ['remove-restrictions', process.env.DISABLE_TOOLS]
+          .join(',')
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean)

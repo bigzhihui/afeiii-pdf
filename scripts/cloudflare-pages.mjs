@@ -56,7 +56,14 @@ const listFrom = (value) =>
     .map((item) => item.trim())
     .filter(Boolean);
 const ownedPages = new Set(['about', 'contact', 'faq', 'privacy', 'terms']);
-const disabledTools = new Set(listFrom(process.env.DISABLE_TOOLS));
+// The legacy Pages command invokes this file directly, without build-pages.mjs.
+const defaults = JSON.parse(
+  readFileSync(join(repoRoot, 'cloudflare/pages-config.json'), 'utf8')
+);
+const disabledTools = new Set([
+  ...listFrom(defaults.DISABLE_TOOLS),
+  ...listFrom(process.env.DISABLE_TOOLS),
+]);
 const excludedPages = [
   ...disabledTools,
   ...listFrom(process.env.EXCLUDE_PAGES),
