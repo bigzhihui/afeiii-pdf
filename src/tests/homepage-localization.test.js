@@ -117,7 +117,9 @@ describe('generated homepage language', () => {
           load(lang, 'common').afeiiiIntro.tasks
         );
         expect(document.title).toBe(
-          `十三月 PDF 工具 - ${load(lang, 'common').simpleMode.title}`
+          lang === 'zh'
+            ? '十三月 PDF 工具 - 在线合并、拆分与压缩 PDF'
+            : `十三月 PDF 工具 - ${load(lang, 'common').simpleMode.title}`
         );
         expect(document.querySelector('link[rel="canonical"]').href).toBe(
           `https://pdf.afeiii.com/${lang}/`
