@@ -2196,7 +2196,6 @@ downloadBtn.addEventListener('click', async () => {
 
     // Set document metadata for accessibility
     pdfDoc.setTitle('Fillable Form');
-    pdfDoc.setAuthor('BentoPDF');
     pdfDoc.setLanguage('en-US');
 
     const radioGroups = new Map<
@@ -2773,9 +2772,10 @@ function getPageDimensions(size: string): { width: number; height: number } {
       dimensions = PageSizes.A3;
       break;
     case 'custom': {
-      const width = parseInt(customWidth.value) || 612;
-      const height = parseInt(customHeight.value) || 792;
-      return { width, height };
+      return {
+        width: customWidth.valueAsNumber,
+        height: customHeight.valueAsNumber,
+      };
     }
     default:
       dimensions = PageSizes.Letter;
@@ -2951,6 +2951,18 @@ pageSizeSelect.addEventListener('change', () => {
 
 confirmBlankBtn.addEventListener('click', () => {
   const selectedSize = pageSizeSelect.value;
+  if (
+    selectedSize === 'custom' &&
+    [customWidth, customHeight].some(
+      (input) => !input.value || !input.checkValidity()
+    )
+  ) {
+    showModal(
+      'Invalid page size',
+      'Enter a whole number from 72 to 14400 points for each side.'
+    );
+    return;
+  }
   pageSize = getPageDimensions(selectedSize);
 
   createBlankPage();

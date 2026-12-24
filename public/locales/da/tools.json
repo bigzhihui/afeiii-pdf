@@ -260,7 +260,7 @@
     "invalidFileMessage": "Upload venligst en gyldig PDF-fil.",
     "loadingPdf": "Indlæser PDF...",
     "protectedPdfTitle": "Beskyttet PDF",
-    "protectedPdfMessage": "Denne PDF er adgangskodebeskyttet. Brug først værktøjet Dekryptér eller Ændr tilladelser.",
+    "protectedPdfMessage": "PDF-filen er beskyttet. Bed ejeren om en ukrypteret original, som du må redigere.",
     "loadErrorMessage": "PDF-filen kunne ikke indlæses. Filen kan være ugyldig, beskadiget eller adgangskodebeskyttet.",
     "fileMeta": "{{size}} • {{count}} sider",
     "ruleTitle": "Etiketregel {{number}}",

@@ -799,7 +799,8 @@ const baseCategories = [
         href: import.meta.env.BASE_URL + 'flatten-pdf.html',
         name: 'Flatten PDF',
         icon: 'ph-stack',
-        subtitle: 'Make form fields and annotations non-editable.',
+        subtitle:
+          'Flatten filled forms and supported annotations, then review the saved PDF.',
       },
       {
         href: import.meta.env.BASE_URL + 'remove-metadata.html',
@@ -811,7 +812,8 @@ const baseCategories = [
         href: import.meta.env.BASE_URL + 'change-permissions.html',
         name: 'Change Permissions',
         icon: 'ph-shield-check',
-        subtitle: 'Set or change user permissions on a PDF.',
+        subtitle:
+          'Set permissions only on unencrypted originals you own or are authorized to manage.',
       },
       {
         href: import.meta.env.BASE_URL + 'digital-sign-pdf.html',

@@ -260,7 +260,7 @@
     "invalidFileMessage": "Silakan unggah file PDF yang valid.",
     "loadingPdf": "Memuat PDF...",
     "protectedPdfTitle": "PDF Terproteksi",
-    "protectedPdfMessage": "PDF ini dilindungi kata sandi. Gunakan alat Dekripsi atau Ubah Izin terlebih dahulu.",
+    "protectedPdfMessage": "PDF ini dilindungi. Mintalah berkas asli tanpa enkripsi yang boleh Anda edit kepada pemiliknya.",
     "loadErrorMessage": "Gagal memuat file PDF. File mungkin tidak valid, rusak, atau dilindungi kata sandi.",
     "fileMeta": "{{size}} • {{count}} halaman",
     "ruleTitle": "Aturan Label {{number}}",

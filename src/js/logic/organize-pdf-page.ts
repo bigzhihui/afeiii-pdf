@@ -1,6 +1,10 @@
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
-import { formatBytes, downloadFile } from '../utils/helpers.js';
+import {
+  formatBytes,
+  downloadFile,
+  manualPageOrder,
+} from '../utils/helpers.js';
 import { initPagePreview } from '../utils/page-preview.js';
 import { PDFDocument } from 'pdf-lib';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
@@ -84,13 +88,13 @@ function applyCustomOrder() {
     return;
   }
 
-  const newOrder = orderString.split(',').map((s) => parseInt(s.trim(), 10));
-
-  // Validation
+  const newOrder = manualPageOrder(orderString);
   const currentGridCount = grid.children.length;
-  const validNumbers = newOrder.every((n) => !isNaN(n) && n > 0); // Basic check, will validate against available thumbnails
-  if (!validNumbers) {
-    showAlert('Invalid Page Numbers', `Please enter positive numbers.`);
+  if (!newOrder.length) {
+    showAlert(
+      'Invalid Page Numbers',
+      'Use whole page numbers separated by commas.'
+    );
     return;
   }
 
@@ -220,15 +224,6 @@ function updateFileDisplay() {
   createIcons({ icons });
 }
 
-function renumberPages() {
-  const grid = document.getElementById('page-grid');
-  if (!grid) return;
-  const labels = grid.querySelectorAll('.page-number');
-  labels.forEach((label, index) => {
-    label.textContent = (index + 1).toString();
-  });
-}
-
 function attachEventListeners(element: HTMLElement) {
   const duplicateBtn = element.querySelector('.duplicate-btn');
   const deleteBtn = element.querySelector('.delete-btn');
@@ -238,7 +233,6 @@ function attachEventListeners(element: HTMLElement) {
     const clone = element.cloneNode(true) as HTMLElement;
     element.after(clone);
     attachEventListeners(clone);
-    renumberPages();
     createIcons({ icons });
     initializeSortable();
   });
@@ -248,7 +242,6 @@ function attachEventListeners(element: HTMLElement) {
     const grid = document.getElementById('page-grid');
     if (grid && grid.children.length > 1) {
       element.remove();
-      renumberPages();
       initializeSortable();
     } else {
       showAlert(
@@ -327,7 +320,24 @@ async function renderThumbnails() {
   initPagePreview(grid, organizeState.pdfJsDoc);
 }
 
+function syncOrderInput() {
+  const field = document.querySelector<HTMLInputElement>('#page-order-input');
+  const button = document.querySelector<HTMLButtonElement>('#apply-order-btn');
+  if (!field || !button) return;
+  const pages = Array.from(
+    document.querySelectorAll<HTMLElement>('#page-grid .page-thumbnail'),
+    (item) => item.dataset.pageNumber
+  );
+  const copies = new Set(pages).size !== pages.length;
+  field.value = '';
+  field.disabled = button.disabled = copies;
+  field.placeholder = copies
+    ? 'Copies present — drag thumbnails to reorder'
+    : 'e.g., 3,1,4,2';
+}
+
 function initializeSortable() {
+  syncOrderInput();
   const grid = document.getElementById('page-grid');
   if (!grid) return;
 
@@ -344,6 +354,7 @@ function initializeSortable() {
       if (evt.item) evt.item.style.opacity = '0.5';
     },
     onEnd: (evt) => {
+      syncOrderInput();
       if (evt.item) evt.item.style.opacity = '1';
     },
   });
@@ -408,6 +419,7 @@ function resetState() {
     grid.innerHTML = '';
     grid.classList.add('hidden');
   }
+  syncOrderInput();
   document.getElementById('process-btn')?.classList.add('hidden');
   document.getElementById('advanced-settings')?.classList.add('hidden');
   const fileDisplayArea = document.getElementById('file-display-area');

@@ -372,7 +372,7 @@
     "invalidFileMessage": "请上传有效的 PDF 文件。",
     "loadingPdf": "正在加载 PDF...",
     "protectedPdfTitle": "受保护的 PDF",
-    "protectedPdfMessage": "此 PDF 受密码保护。请先使用解密或更改权限工具。",
+    "protectedPdfMessage": "此 PDF 受保护。请向所有者索取获准编辑的未加密原件。",
     "loadErrorMessage": "无法加载 PDF 文件。该文件可能无效、损坏或受密码保护。",
     "fileMeta": "{{size}} • {{count}} 页",
     "ruleTitle": "标签规则 {{number}}",
@@ -466,7 +466,7 @@
   },
   "removeAnnotations": {
     "name": "移除注释",
-    "subtitle": "移除评论、高亮和链接。"
+    "subtitle": "删除所有页面上的批注、链接、签名和已填写的表单字段。请保留原件，页面正文不会被涂黑或删除。"
   },
   "pdfFormFiller": {
     "name": "PDF 表单填写器",
@@ -549,9 +549,9 @@
   },
   "jsonToPdf": {
     "name": "JSON 转 PDF",
-    "subtitle": "将 JSON 文件转换为 PDF 格式。",
+    "subtitle": "将「PDF 转 JSON」导出的专用文件还原成 PDF，结果以 ZIP 压缩包下载。",
     "noteLabel": "注意：",
-    "noteText": "仅支持由 PDF 转 JSON 工具创建的 JSON 文件。来自其他工具的标准 JSON 文件无法使用。",
+    "noteText": "请先解压「PDF 转 JSON」生成的 ZIP，选择其中的 .json 文件。不支持接口返回值或普通 JSON 数据。",
     "acceptedFormats": "多个 JSON 文件",
     "status": {
       "selectAtLeastOne": "请至少选择 1 个 JSON 文件",
@@ -562,6 +562,7 @@
       "creatingZip": "正在创建 ZIP 文件...",
       "success": "JSON 文件已成功转换为 PDF！ZIP 下载已开始。",
       "zipError": "创建 ZIP 出错：{{message}}",
+      "invalidExport": "第 {{position}} 个文件无法还原。请重新用「PDF 转 JSON」导出并解压，选择其中的 .json 文件。不支持普通接口数据、ZIP 或损坏的导出文件。",
       "workerError": "Worker 错误：{{message}}",
       "getStarted": "选择 JSON 文件以开始"
     }
@@ -967,7 +968,32 @@
   },
   "changePermissions": {
     "name": "更改权限",
-    "subtitle": "设置或更改 PDF 上的用户权限。"
+    "subtitle": "仅为自己拥有或获授权管理的未加密 PDF 设置权限。",
+    "user": "打开密码（选填）",
+    "owner": "所有者密码（必填）",
+    "userPlaceholder": "留空则打开文件时无需密码",
+    "ownerPlaceholder": "用于管理权限的密码",
+    "ownerHint": "请将所有者密码与 PDF 分开妥善保管。",
+    "permissions": "允许的操作（必须设置所有者密码）",
+    "print": "允许打印",
+    "copy": "允许复制和提取内容",
+    "modify": "允许其他编辑",
+    "annotate": "允许添加批注",
+    "fill": "允许填写表单",
+    "assemble": "允许组装文档（插入、删除或旋转页面）",
+    "ok": "确定",
+    "noFile": "尚未选择文件",
+    "choose": "请先选择 PDF 文件。",
+    "required": "请设置所有者密码",
+    "requiredText": "设置权限时必须填写所有者密码。",
+    "reading": "正在读取 PDF…",
+    "protected": "文件受保护",
+    "protectedText": "请使用获授权的未加密原件。",
+    "preparing": "正在准备下载…",
+    "success": "已完成",
+    "done": "已生成设置权限后的 PDF，请下载后重新打开核对。",
+    "failed": "处理失败",
+    "retry": "请确认 PDF 完整、未加密且您有权管理。"
   },
   "odtToPdf": {
     "name": "ODT 转 PDF",

@@ -180,11 +180,20 @@ async function extractText() {
     files = await batchDecryptIfNeeded(files);
     showLoader('Extracting text...');
 
+    function noText() {
+      hideLoader();
+      showAlert(
+        'No selectable text',
+        'Try OCR on image-only pages, then extract the recognized text.'
+      );
+    }
+
     if (files.length === 1) {
       const file = files[0];
       showLoader(`Extracting text from ${file.name}...`);
 
       const fullText = await mupdf.pdfToText(file);
+      if (!fullText.trim()) return noText();
 
       const baseName = file.name.replace(/\.pdf$/i, '');
       const textBlob = new Blob([fullText], {
@@ -202,6 +211,7 @@ async function extractText() {
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
       const usedNames = new Set<string>();
+      let skipped = 0;
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -211,18 +221,23 @@ async function extractText() {
 
         const fullText = await mupdf.pdfToText(file);
 
+        if (!fullText.trim()) {
+          skipped++;
+          continue;
+        }
         const baseName = file.name.replace(/\.pdf$/i, '');
         const zipEntryName = deduplicateFileName(`${baseName}.txt`, usedNames);
         zip.file(zipEntryName, fullText);
       }
 
+      if (skipped === files.length) return noText();
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadFile(zipBlob, 'pdf-to-text.zip');
 
       hideLoader();
       showAlert(
         'Success',
-        `Extracted text from ${files.length} PDF files!`,
+        `Exported ${files.length - skipped} text files.${skipped ? ' Skipped ' + skipped + ' without text. Try OCR.' : ''}`,
         'success',
         () => {
           resetState();

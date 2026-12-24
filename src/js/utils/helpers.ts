@@ -95,6 +95,26 @@ export const readFileAsArrayBuffer = (
   });
 };
 
+// Page edits must never silently apply a partial selection.
+export function selectedPages(input: string, total: number): number[] {
+  for (const part of input.split(',')) {
+    const bounds = part.split('-').map((value) => value.trim());
+    if (bounds.length > 2 || !bounds.every((value) => /^\d+$/.test(value)))
+      return [];
+    const start = Number(bounds[0]);
+    const end = Number(bounds[1] ?? bounds[0]);
+    if (start < 1 || end < start || end > total) return [];
+  }
+  return parsePageRanges(input, total).map((index) => index + 1);
+}
+
+export function manualPageOrder(input: string): number[] {
+  const parts = input.split(',').map((part) => part.trim());
+  return parts.every((part) => /^\d+$/.test(part) && Number(part) > 0)
+    ? parts.map(Number)
+    : [];
+}
+
 export function parsePageRanges(
   rangeString: string,
   totalPages: number

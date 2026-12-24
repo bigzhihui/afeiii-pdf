@@ -86,9 +86,10 @@ export async function compressImageFile(
 
 export async function compressImageBytes(
   bytes: Uint8Array | ArrayBuffer,
-  quality: ImageQuality
+  quality: ImageQuality,
+  source?: 'png' | 'webp'
 ): Promise<{ bytes: Uint8Array; type: 'jpeg' | 'png' }> {
-  if (quality === 'high') {
+  if (quality === 'high' && source !== 'webp') {
     return {
       bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
       type: 'png',
@@ -128,25 +129,41 @@ export async function compressImageBytes(
         return;
       }
 
+      // JPEG discards alpha. Composite transparent pixels onto the paper first.
+      if (source && quality !== 'high') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.drawImage(img, 0, 0, width, height);
       URL.revokeObjectURL(url);
 
       canvas.toBlob(
-        async (jpegBlob) => {
-          if (!jpegBlob) {
+        async (encoded) => {
+          if (!encoded) {
             reject(new Error('Canvas toBlob failed'));
             return;
           }
-          const arrayBuffer = await jpegBlob.arrayBuffer();
-          resolve({ bytes: new Uint8Array(arrayBuffer), type: 'jpeg' });
+          const arrayBuffer = await encoded.arrayBuffer();
+          resolve({
+            bytes: new Uint8Array(arrayBuffer),
+            type: quality === 'high' ? 'png' : 'jpeg',
+          });
         },
-        'image/jpeg',
+        quality === 'high' ? 'image/png' : 'image/jpeg',
         config.jpegQuality
       );
     };
 
     img.onerror = () => {
       URL.revokeObjectURL(url);
+      if (source === 'webp') {
+        reject(
+          new Error(
+            'Cannot decode this WebP. Check the file in an image viewer.'
+          )
+        );
+        return;
+      }
       resolve({
         bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
         type: 'png',

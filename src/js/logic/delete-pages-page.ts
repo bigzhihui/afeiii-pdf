@@ -1,10 +1,6 @@
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
-import {
-  formatBytes,
-  downloadFile,
-  parsePageRanges,
-} from '../utils/helpers.js';
+import { formatBytes, downloadFile, selectedPages } from '../utils/helpers.js';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
 import { deletePdfPages } from '../utils/pdf-operations.js';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -225,7 +221,7 @@ function updatePreview() {
   if (!pagesInput) return;
 
   deleteState.pagesToDelete = new Set(
-    parsePageRanges(pagesInput.value, deleteState.totalPages).map((i) => i + 1)
+    selectedPages(pagesInput.value, deleteState.totalPages)
   );
 
   const container = document.getElementById('delete-pages-preview');
@@ -246,7 +242,15 @@ function updatePreview() {
 
 async function deletePages() {
   if (deleteState.pagesToDelete.size === 0) {
-    showAlert('No Pages', 'Please select pages to delete.');
+    const value = (
+      document.getElementById('pages-to-delete') as HTMLInputElement
+    )?.value.trim();
+    if (value)
+      showAlert(
+        'Invalid Pages',
+        'Check every page and range. Use whole numbers within this document.'
+      );
+    else showAlert('No Pages', 'Please select pages to delete.');
     return;
   }
 

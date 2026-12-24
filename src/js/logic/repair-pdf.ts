@@ -5,6 +5,7 @@ import {
   readFileAsArrayBuffer,
 } from '../utils/helpers.js';
 import { state } from '../state.js';
+import { PDFDocument } from 'pdf-lib';
 import JSZip from 'jszip';
 import { deduplicateFileName } from '../utils/deduplicate-filename.js';
 import { batchDecryptIfNeeded } from '../utils/password-prompt.js';
@@ -70,6 +71,8 @@ export async function repairPdf() {
 
   try {
     const decryptedFiles = await batchDecryptIfNeeded(state.files);
+    if (!decryptedFiles.length) return;
+    const skipped = state.files.length - decryptedFiles.length;
     showLoader('Initializing repair engine...');
     state.files = decryptedFiles;
 
@@ -79,7 +82,12 @@ export async function repairPdf() {
 
       const repairedData = await repairPdfFile(file);
 
-      if (repairedData && repairedData.length > 0) {
+      const recovered = repairedData?.length
+        ? await PDFDocument.load(repairedData, { updateMetadata: false }).catch(
+            (): null => null
+          )
+        : null;
+      if (repairedData && recovered?.getPageCount()) {
         successfulRepairs.push({
           name: `repaired-${file.name}`,
           data: repairedData,
@@ -94,16 +102,16 @@ export async function repairPdf() {
     if (successfulRepairs.length === 0) {
       showAlert(
         'Repair Failed',
-        'Unable to repair any of the uploaded PDF files.'
+        'No readable pages recovered. Download the original again or request a fresh export.'
       );
       return;
     }
 
-    if (failedRepairs.length > 0) {
+    if (failedRepairs.length > 0 || skipped) {
       const failedList = failedRepairs.join(', ');
       showAlert(
         'Partial Success',
-        `Repaired ${successfulRepairs.length} file(s). Failed to repair: ${failedList}`
+        `Repaired ${successfulRepairs.length} file(s). Skipped: ${skipped}. Failed: ${failedList || 'none'}. Check the page count and content.`
       );
     }
 
@@ -127,8 +135,11 @@ export async function repairPdf() {
       hideLoader();
     }
 
-    if (failedRepairs.length === 0) {
-      showAlert('Success', 'All files repaired successfully!');
+    if (!failedRepairs.length && !skipped) {
+      showAlert(
+        'Success',
+        'Check the page count and content against the original before relying on the recovered copy.'
+      );
     }
   } catch (error: unknown) {
     console.error('Critical error during repair:', error);

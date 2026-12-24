@@ -260,7 +260,7 @@
     "invalidFileMessage": "Envie um arquivo PDF válido.",
     "loadingPdf": "Carregando PDF...",
     "protectedPdfTitle": "PDF protegido",
-    "protectedPdfMessage": "Este PDF está protegido por senha. Use primeiro a ferramenta Descriptografar ou Alterar permissões.",
+    "protectedPdfMessage": "Este PDF está protegido. Peça ao proprietário um original sem criptografia que você tenha permissão para editar.",
     "loadErrorMessage": "Falha ao carregar o arquivo PDF. O arquivo pode ser inválido, estar corrompido ou protegido por senha.",
     "fileMeta": "{{size}} • {{count}} páginas",
     "ruleTitle": "Regra de rótulo {{number}}",

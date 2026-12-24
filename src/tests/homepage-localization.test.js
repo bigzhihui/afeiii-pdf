@@ -336,7 +336,7 @@ describe('localized tool routes', () => {
     const { indexableFiles, isIndexable } =
       await import('../../scripts/index-policy.mjs');
     const required = new Set(indexableFiles());
-    expect(required.size).toBe(160);
+    expect(required.size).toBe(159);
     const pages = [
       ...new Set(
         [...readdirSync('.'), ...readdirSync('src/pages')]
@@ -355,8 +355,8 @@ describe('localized tool routes', () => {
         }).length,
       ])
     );
-    expect(counts).toMatchObject({ en: 122, zh: 16, ar: 3, 'zh-TW': 1, fr: 1 });
-    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(160);
+    expect(counts).toMatchObject({ en: 121, zh: 16, ar: 3, 'zh-TW': 1, fr: 1 });
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(159);
     expect(isIndexable('en', 'new-tool')).toBe(false);
   });
 

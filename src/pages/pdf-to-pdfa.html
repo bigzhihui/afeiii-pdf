@@ -209,9 +209,8 @@
                 Pre-flatten PDF (recommended for complex files)
               </label>
               <p class="text-xs text-gray-400 mt-1">
-                Converts the PDF to images first, ensuring better PDF/A
-                compliance. Recommended if validation fails on the normal
-                conversion.
+                Turns each page into an image. Text selection and interactive
+                fields are lost. Validate the converted copy separately.
               </p>
             </div>
           </div>
@@ -434,8 +433,7 @@
             <i data-lucide="plus" class="faq-d-icon"></i>
           </summary>
           <p class="faq-d-a">
-            Not guaranteed. Ghostscript produces conformant output for the vast
-            majority of files, but it isn't a validator, so if a court,
+            No. Ghostscript converts the file without certifying it. If a court,
             repository, or auditor requires proof, check the result with a
             dedicated PDF/A validator such as veraPDF.
           </p>
@@ -457,10 +455,9 @@
             <i data-lucide="plus" class="faq-d-icon"></i>
           </summary>
           <p class="faq-d-a">
-            No. Ghostscript runs as a WebAssembly module inside your browser, so
-            the conversion happens on your machine and the files never leave it.
-            The module itself is fetched from a CDN the first time you use the
-            tool, which is why the first run takes a little longer.
+            No. Your browser loads Ghostscript from this site and processes the
+            document locally. Allow time for that initial download before
+            starting a large batch.
           </p>
         </details>
         <details class="faq-d">

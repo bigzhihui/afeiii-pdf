@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+import { PDFDocument } from 'pdf-lib';
 import { showAlert } from '../ui.js';
 import {
   downloadFile,
@@ -7,6 +9,12 @@ import {
 } from '../utils/helpers.js';
 import { icons, createIcons } from 'lucide';
 import { ChangePermissionsState, QpdfInstanceExtended } from '@/types';
+
+function message(key: string, fallback: string) {
+  return (
+    t('tools:changePermissions.' + key, { defaultValue: fallback }) || fallback
+  );
+}
 
 const pageState: ChangePermissionsState = {
   file: null,
@@ -23,11 +31,6 @@ function resetState() {
 
   const fileInput = document.getElementById('file-input') as HTMLInputElement;
   if (fileInput) fileInput.value = '';
-
-  const currentPassword = document.getElementById(
-    'current-password'
-  ) as HTMLInputElement;
-  if (currentPassword) currentPassword.value = '';
 
   const newUserPassword = document.getElementById(
     'new-user-password'
@@ -98,13 +101,13 @@ function handleFileSelect(files: FileList | null) {
 
 async function changePermissions() {
   if (!pageState.file) {
-    showAlert('No File', 'Please upload a PDF file first.');
+    showAlert(
+      message('noFile', 'No File'),
+      message('choose', 'Please upload a PDF file first.')
+    );
     return;
   }
 
-  const currentPassword =
-    (document.getElementById('current-password') as HTMLInputElement)?.value ||
-    '';
   const newUserPassword =
     (document.getElementById('new-user-password') as HTMLInputElement)?.value ||
     '';
@@ -112,10 +115,13 @@ async function changePermissions() {
     (document.getElementById('new-owner-password') as HTMLInputElement)
       ?.value || '';
 
-  if (newUserPassword && !newOwnerPassword) {
+  if (!newOwnerPassword) {
     showAlert(
-      'Owner Password Required',
-      'An owner password is required when setting permissions'
+      message('required', 'Owner Password Required'),
+      message(
+        'requiredText',
+        'An owner password is required when setting permissions'
+      )
     );
     return;
   }
@@ -129,98 +135,66 @@ async function changePermissions() {
 
   try {
     if (loaderModal) loaderModal.classList.remove('hidden');
-    if (loaderText) loaderText.textContent = 'Initializing...';
-
-    qpdf = await initializeQpdf();
-
-    if (loaderText) loaderText.textContent = 'Reading PDF...';
+    if (loaderText)
+      loaderText.textContent = message('reading', 'Reading PDF...');
     const fileBuffer = await readFileAsArrayBuffer(pageState.file);
     const uint8Array = new Uint8Array(fileBuffer as ArrayBuffer);
+    // Inspect the original bytes before any repair or permissions operation.
+    const input = await PDFDocument.load(uint8Array, {
+      ignoreEncryption: true,
+    });
+    if (input.isEncrypted) {
+      showAlert(
+        message('protected', 'Protected PDF'),
+        message(
+          'protectedText',
+          'Use an unencrypted original you are authorized to manage.'
+        )
+      );
+      return;
+    }
+    qpdf = await initializeQpdf();
     qpdf.FS.writeFile(inputPath, uint8Array);
+    const args = [
+      inputPath,
+      '--encrypt',
+      newUserPassword,
+      newOwnerPassword,
+      '256',
+    ];
 
-    if (loaderText) loaderText.textContent = 'Processing PDF permissions...';
+    const allowPrinting = (
+      document.getElementById('allow-printing') as HTMLInputElement
+    )?.checked;
+    const allowCopying = (
+      document.getElementById('allow-copying') as HTMLInputElement
+    )?.checked;
+    const allowModifying = (
+      document.getElementById('allow-modifying') as HTMLInputElement
+    )?.checked;
+    const allowAnnotating = (
+      document.getElementById('allow-annotating') as HTMLInputElement
+    )?.checked;
+    const allowFillingForms = (
+      document.getElementById('allow-filling-forms') as HTMLInputElement
+    )?.checked;
+    const allowDocumentAssembly = (
+      document.getElementById('allow-document-assembly') as HTMLInputElement
+    )?.checked;
 
-    const args = [inputPath];
-
-    if (currentPassword) {
-      args.push('--password=' + currentPassword);
-    }
-
-    const shouldEncrypt = newUserPassword || newOwnerPassword;
-
-    if (shouldEncrypt) {
-      const finalUserPassword = newUserPassword;
-      const finalOwnerPassword = newOwnerPassword;
-
-      args.push('--encrypt', finalUserPassword, finalOwnerPassword, '256');
-
-      const allowPrinting = (
-        document.getElementById('allow-printing') as HTMLInputElement
-      )?.checked;
-      const allowCopying = (
-        document.getElementById('allow-copying') as HTMLInputElement
-      )?.checked;
-      const allowModifying = (
-        document.getElementById('allow-modifying') as HTMLInputElement
-      )?.checked;
-      const allowAnnotating = (
-        document.getElementById('allow-annotating') as HTMLInputElement
-      )?.checked;
-      const allowFillingForms = (
-        document.getElementById('allow-filling-forms') as HTMLInputElement
-      )?.checked;
-      const allowDocumentAssembly = (
-        document.getElementById('allow-document-assembly') as HTMLInputElement
-      )?.checked;
-      const allowPageExtraction = (
-        document.getElementById('allow-page-extraction') as HTMLInputElement
-      )?.checked;
-
-      if (finalOwnerPassword) {
-        if (!allowModifying) args.push('--modify=none');
-        if (!allowCopying) args.push('--extract=n');
-        if (!allowPrinting) args.push('--print=none');
-        if (!allowAnnotating) args.push('--annotate=n');
-        if (!allowDocumentAssembly) args.push('--assemble=n');
-        if (!allowFillingForms) args.push('--form=n');
-        if (!allowPageExtraction) args.push('--extract=n');
-        if (!allowModifying) args.push('--modify-other=n');
-      } else if (finalUserPassword) {
-        args.push('--allow-insecure');
-      }
-    } else {
-      args.push('--decrypt');
-    }
+    if (!allowCopying) args.push('--extract=n');
+    if (!allowPrinting) args.push('--print=none');
+    if (!allowAnnotating) args.push('--annotate=n');
+    if (!allowDocumentAssembly) args.push('--assemble=n');
+    if (!allowFillingForms) args.push('--form=n');
+    if (!allowModifying) args.push('--modify-other=n');
 
     args.push('--', outputPath);
-    try {
-      qpdf.callMain(args);
-    } catch (qpdfError: unknown) {
-      console.error('qpdf execution error:', qpdfError);
+    const status = qpdf.callMain(args);
+    if (status && status !== 3) throw new Error('Permission settings failed');
 
-      const errorMsg = qpdfError instanceof Error ? qpdfError.message : '';
-
-      if (
-        errorMsg.includes('invalid password') ||
-        errorMsg.includes('incorrect password') ||
-        errorMsg.includes('password')
-      ) {
-        throw new Error('INVALID_PASSWORD', { cause: qpdfError });
-      }
-
-      if (
-        errorMsg.includes('encrypted') ||
-        errorMsg.includes('password required')
-      ) {
-        throw new Error('PASSWORD_REQUIRED', { cause: qpdfError });
-      }
-
-      throw new Error('Processing failed: ' + errorMsg || 'Unknown error', {
-        cause: qpdfError,
-      });
-    }
-
-    if (loaderText) loaderText.textContent = 'Preparing download...';
+    if (loaderText)
+      loaderText.textContent = message('preparing', 'Preparing download...');
     const outputFile = qpdf.FS.readFile(outputPath, { encoding: 'binary' });
 
     if (!outputFile || outputFile.length === 0) {
@@ -234,37 +208,24 @@ async function changePermissions() {
 
     if (loaderModal) loaderModal.classList.add('hidden');
 
-    let successMessage = 'PDF permissions changed successfully!';
-    if (!shouldEncrypt) {
-      successMessage =
-        'PDF decrypted successfully! All encryption and restrictions removed.';
-    }
-
-    showAlert('Success', successMessage, 'success', () => {
-      resetState();
-    });
-  } catch (error: unknown) {
-    console.error('Error during PDF permission change:', error);
-    if (loaderModal) loaderModal.classList.add('hidden');
-
-    const errorMessage = error instanceof Error ? error.message : '';
-    if (errorMessage === 'INVALID_PASSWORD') {
-      showAlert(
-        'Incorrect Password',
-        'The current password you entered is incorrect. Please try again.'
-      );
-    } else if (errorMessage === 'PASSWORD_REQUIRED') {
-      showAlert(
-        'Password Required',
-        'This PDF is password-protected. Please enter the current password to proceed.'
-      );
-    } else {
-      showAlert(
-        'Processing Failed',
-        `An error occurred: ${errorMessage || 'The PDF might be corrupted or password protected.'}`
-      );
-    }
+    showAlert(
+      message('success', 'Success'),
+      message('done', 'PDF permissions changed successfully!'),
+      'success',
+      () => {
+        resetState();
+      }
+    );
+  } catch {
+    showAlert(
+      message('failed', 'Processing Failed'),
+      message(
+        'retry',
+        'Choose a valid, unencrypted PDF you are authorized to manage.'
+      )
+    );
   } finally {
+    if (loaderModal) loaderModal.classList.add('hidden');
     try {
       if (qpdf?.FS) {
         try {

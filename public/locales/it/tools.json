@@ -260,7 +260,7 @@
     "invalidFileMessage": "Carica un file PDF valido.",
     "loadingPdf": "Caricamento PDF...",
     "protectedPdfTitle": "PDF protetto",
-    "protectedPdfMessage": "Questo PDF è protetto da password. Usa prima lo strumento Decripta o Modifica permessi.",
+    "protectedPdfMessage": "Il PDF è protetto. Chiedi al proprietario un originale non cifrato che tu sia autorizzato a modificare.",
     "loadErrorMessage": "Impossibile caricare il file PDF. Il file potrebbe essere non valido, danneggiato o protetto da password.",
     "fileMeta": "{{size}} • {{count}} pagine",
     "ruleTitle": "Regola etichetta {{number}}",

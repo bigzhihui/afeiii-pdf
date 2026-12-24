@@ -265,7 +265,7 @@ async function applyAndSaveSignatures() {
   try {
     const viewerWindow = signState.viewerIframe
       .contentWindow as PDFViewerWindow | null;
-    if (!viewerWindow || !viewerWindow.PDFViewerApplication) {
+    if (!viewerWindow?.PDFViewerApplication?.pdfDocument) {
       showAlert('Viewer not ready', 'The PDF viewer is still initializing.');
       return;
     }
@@ -276,14 +276,27 @@ async function applyAndSaveSignatures() {
     ) as HTMLInputElement | null;
     const shouldFlatten = flattenCheckbox?.checked;
 
-    if (shouldFlatten) {
-      showLoader('Flattening and saving PDF...');
-
-      const rawPdfBytes = await app.pdfDocument.saveDocument(
-        app.pdfDocument.annotationStorage
+    const storage = app.pdfDocument.annotationStorage;
+    const entries = storage.serializable.map;
+    if (
+      !entries ||
+      !Array.from(entries.values()).some(
+        (mark) => mark.isSignature && !mark.deleted
+      )
+    ) {
+      showAlert(
+        'Signature required',
+        'Add a signature to the document before downloading.'
       );
-      const pdfBytes = new Uint8Array(rawPdfBytes);
-      const pdfDoc = await loadPdfDocument(pdfBytes);
+      return;
+    }
+    showLoader(
+      shouldFlatten ? 'Flattening and saving PDF...' : 'Saving signed PDF...'
+    );
+    const rawPdfBytes = await app.pdfDocument.saveDocument(storage);
+    let output = new Uint8Array(rawPdfBytes);
+    if (shouldFlatten) {
+      const pdfDoc = await loadPdfDocument(output);
       try {
         pdfDoc.getForm().flatten();
       } catch (e: unknown) {
@@ -293,33 +306,19 @@ async function applyAndSaveSignatures() {
         }
       }
       try {
-        flattenAnnotations(pdfDoc);
+        flattenAnnotations(pdfDoc, { preserveUnsupported: true });
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
         console.warn('Could not flatten annotations:', msg);
       }
-      const flattenedPdfBytes = await pdfDoc.save();
-
-      const blob = new Blob([new Uint8Array(flattenedPdfBytes)], {
-        type: 'application/pdf',
-      });
-      downloadFile(blob, signState.file?.name || 'document.pdf');
-
-      hideLoader();
-      showAlert('Success', 'Signed PDF saved successfully!', 'success', () => {
-        resetState();
-      });
-    } else {
-      app.eventBus?.dispatch('download', { source: app });
-      showAlert(
-        'Success',
-        'Signed PDF downloaded successfully!',
-        'success',
-        () => {
-          resetState();
-        }
-      );
+      output = new Uint8Array(await pdfDoc.save());
     }
+    downloadFile(
+      new Blob([output], { type: 'application/pdf' }),
+      signState.file?.name || 'document.pdf'
+    );
+    hideLoader();
+    showAlert('Success', 'Signed PDF download started.', 'success', resetState);
   } catch (error) {
     console.error('Failed to export the signed PDF:', error);
     hideLoader();

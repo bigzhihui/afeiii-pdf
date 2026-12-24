@@ -108,14 +108,24 @@ async function fixPageSize() {
   if (loaderText) loaderText.textContent = 'Standardizing pages...';
 
   try {
-    const customWidth =
-      parseFloat(
-        (document.getElementById('custom-width') as HTMLInputElement)?.value
-      ) || 210;
-    const customHeight =
-      parseFloat(
-        (document.getElementById('custom-height') as HTMLInputElement)?.value
-      ) || 297;
+    const customWidth = parseFloat(
+      (document.getElementById('custom-width') as HTMLInputElement)?.value
+    );
+    const customHeight = parseFloat(
+      (document.getElementById('custom-height') as HTMLInputElement)?.value
+    );
+    if (
+      targetSize === 'Custom' &&
+      ![customWidth, customHeight].every(
+        (value) => Number.isFinite(value) && value > 0
+      )
+    ) {
+      showAlert(
+        'Invalid dimensions',
+        'Enter positive numbers for custom width and height.'
+      );
+      return;
+    }
     const customUnits =
       (document.getElementById('custom-units') as HTMLSelectElement)?.value ||
       'mm';

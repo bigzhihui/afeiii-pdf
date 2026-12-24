@@ -689,6 +689,7 @@ export class MarkdownEditor {
   }
 
   private updatePreview(): void {
+    this.editor?.setCustomValidity('');
     if (!this.editor || !this.preview) return;
 
     const markdown = this.editor.value;
@@ -753,6 +754,12 @@ export class MarkdownEditor {
   }
 
   private exportPdf(): void {
+    if (!this.editor?.value.trim()) {
+      this.editor?.focus();
+      this.editor?.setCustomValidity('Enter Markdown before printing.');
+      this.editor?.reportValidity();
+      return;
+    }
     // Use browser's native print functionality
     window.print();
   }

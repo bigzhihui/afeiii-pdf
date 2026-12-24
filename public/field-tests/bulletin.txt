@@ -1,0 +1,6 @@
+NORTH DESK    /    Station notes
+L1  Arrival
+L2  Gate 8
+R1  Return
+R2  Gate 3
+杭州东站   上海虹桥

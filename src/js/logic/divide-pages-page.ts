@@ -1,10 +1,7 @@
+import { splitVisiblePage } from '../utils/print-layout.js';
 import { DividePagesState } from '@/types';
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import {
-  downloadFile,
-  formatBytes,
-  parsePageRanges,
-} from '../utils/helpers.js';
+import { downloadFile, formatBytes, selectedPages } from '../utils/helpers.js';
 import { createIcons, icons } from 'lucide';
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
@@ -128,8 +125,9 @@ async function dividePages() {
       Array.from({ length: pageState.totalPages }, (_, i) => i + 1)
     );
   } else {
-    const parsedIndices = parsePageRanges(pageRangeValue, pageState.totalPages);
-    pagesToDivide = new Set(parsedIndices.map((i) => i + 1));
+    pagesToDivide = new Set(
+      selectedPages(pageRangeValue, pageState.totalPages)
+    );
 
     if (pagesToDivide.size === 0) {
       showAlert(
@@ -149,7 +147,6 @@ async function dividePages() {
     for (let i = 0; i < pages.length; i++) {
       const pageNum = i + 1;
       const originalPage = pages[i];
-      const { width, height } = originalPage.getSize();
 
       showLoader(`Processing page ${pageNum} of ${pages.length}...`);
 
@@ -157,16 +154,11 @@ async function dividePages() {
         const [page1] = await newPdfDoc.copyPages(pageState.pdfDoc, [i]);
         const [page2] = await newPdfDoc.copyPages(pageState.pdfDoc, [i]);
 
-        switch (splitType) {
-          case 'vertical':
-            page1.setCropBox(0, 0, width / 2, height);
-            page2.setCropBox(width / 2, 0, width / 2, height);
-            break;
-          case 'horizontal':
-            page1.setCropBox(0, height / 2, width, height / 2);
-            page2.setCropBox(0, 0, width, height / 2);
-            break;
-        }
+        splitVisiblePage(
+          originalPage,
+          [page1, page2],
+          splitType === 'vertical'
+        );
 
         newPdfDoc.addPage(page1);
         newPdfDoc.addPage(page2);

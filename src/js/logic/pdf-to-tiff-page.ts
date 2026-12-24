@@ -404,11 +404,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (compressionSelect && colorModeSelect) {
-    compressionSelect.addEventListener('change', () => {
-      if (compressionSelect.value === 'ccittfax4') {
-        colorModeSelect.value = 'bw';
-      }
-    });
+    const syncColorMode = () => {
+      const fax = compressionSelect.value === 'ccittfax4';
+      colorModeSelect.disabled = fax;
+      const mono =
+        colorModeSelect.querySelector<HTMLOptionElement>('option[value="bw"]');
+      if (mono) mono.disabled = compressionSelect.value === 'jpeg';
+      if (fax) colorModeSelect.value = 'bw';
+      else if (mono?.disabled && colorModeSelect.value === 'bw')
+        colorModeSelect.value = 'greyscale';
+    };
+    compressionSelect.addEventListener('change', syncColorMode);
+    syncColorMode();
   }
 
   const handleFileSelect = (newFiles: FileList | null) => {

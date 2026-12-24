@@ -260,7 +260,7 @@
     "invalidFileMessage": "Vui lòng tải lên một tệp PDF hợp lệ.",
     "loadingPdf": "Đang tải PDF...",
     "protectedPdfTitle": "PDF được bảo vệ",
-    "protectedPdfMessage": "Tệp PDF này được bảo vệ bằng mật khẩu. Hãy dùng công cụ Giải mã hoặc Thay đổi quyền trước.",
+    "protectedPdfMessage": "PDF được bảo vệ. Hãy xin chủ sở hữu bản gốc không mã hóa mà bạn được phép chỉnh sửa.",
     "loadErrorMessage": "Không thể tải tệp PDF. Tệp có thể không hợp lệ, bị hỏng hoặc được bảo vệ bằng mật khẩu.",
     "fileMeta": "{{size}} • {{count}} trang",
     "ruleTitle": "Quy tắc nhãn {{number}}",

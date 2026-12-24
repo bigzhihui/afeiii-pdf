@@ -1,3 +1,4 @@
+import { printFrame, placePrintPage } from '../utils/print-layout.js';
 import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, formatBytes, hexToRgb } from '../utils/helpers.js';
 import { createIcons, icons } from 'lucide';
@@ -135,10 +136,11 @@ async function nUpTool() {
     let [pageWidth, pageHeight] = PageSizes[pageSizeKey];
 
     if (orientation === 'auto') {
-      const firstPage = sourcePages[0];
-      const isSourceLandscape = firstPage.getWidth() > firstPage.getHeight();
+      const first = printFrame(sourcePages[0]);
       orientation =
-        isSourceLandscape && dims[0] > dims[1] ? 'landscape' : 'portrait';
+        first.width * dims[0] > first.height * dims[1]
+          ? 'landscape'
+          : 'portrait';
     }
 
     if (orientation === 'landscape' && pageWidth < pageHeight) {
@@ -161,37 +163,22 @@ async function nUpTool() {
 
       for (let j = 0; j < chunk.length; j++) {
         const sourcePage = chunk[j];
-        const embeddedPage = await newDoc.embedPage(sourcePage);
-
-        const scale = Math.min(
-          cellWidth / embeddedPage.width,
-          cellHeight / embeddedPage.height
-        );
-        const scaledWidth = embeddedPage.width * scale;
-        const scaledHeight = embeddedPage.height * scale;
-
         const row = Math.floor(j / dims[0]);
         const col = j % dims[0];
         const cellX = margin + col * (cellWidth + gutter);
         const cellY =
           pageHeight - margin - (row + 1) * cellHeight - row * gutter;
 
-        const x = cellX + (cellWidth - scaledWidth) / 2;
-        const y = cellY + (cellHeight - scaledHeight) / 2;
-
-        outputPage.drawPage(embeddedPage, {
-          x,
-          y,
-          width: scaledWidth,
-          height: scaledHeight,
+        const rect = await placePrintPage(sourcePage, outputPage, {
+          x: cellX,
+          y: cellY,
+          width: cellWidth,
+          height: cellHeight,
         });
 
         if (addBorder) {
           outputPage.drawRectangle({
-            x,
-            y,
-            width: scaledWidth,
-            height: scaledHeight,
+            ...rect,
             borderColor: rgb(borderColor.r, borderColor.g, borderColor.b),
             borderWidth: 1,
           });

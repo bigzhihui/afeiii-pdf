@@ -260,7 +260,7 @@
     "invalidFileMessage": "請上傳有效的 PDF 檔案。",
     "loadingPdf": "正在載入 PDF...",
     "protectedPdfTitle": "受保護的 PDF",
-    "protectedPdfMessage": "此 PDF 受密碼保護。請先使用解密或變更權限工具。",
+    "protectedPdfMessage": "此 PDF 受保護。請向擁有者索取獲准編輯的未加密原始檔。",
     "loadErrorMessage": "無法載入 PDF 檔案。該檔案可能無效、毀損或受密碼保護。",
     "fileMeta": "{{size}} • {{count}} 頁",
     "ruleTitle": "標籤規則 {{number}}",

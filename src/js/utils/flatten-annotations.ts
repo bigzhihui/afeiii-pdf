@@ -4,6 +4,8 @@ import {
   PDFDict,
   PDFArray,
   PDFRef,
+  PDFObject,
+  PDFStream,
   PDFNumber,
   PDFOperator,
   PDFOperatorNames,
@@ -33,7 +35,11 @@ function resolveStreamDict(obj: unknown): PDFDict | null {
   return null;
 }
 
-export function flattenAnnotations(pdfDoc: PDFDocument): void {
+export function flattenAnnotations(
+  pdfDoc: PDFDocument,
+  { preserveUnsupported = false } = {}
+): number {
+  let retained = 0;
   const pages = pdfDoc.getPages();
 
   for (const page of pages) {
@@ -44,14 +50,14 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
     const annotRefs = annotsArr.asArray();
     if (annotRefs.length === 0) continue;
 
-    const keptAnnots: PDFRef[] = [];
+    const keptAnnots: PDFObject[] = [];
     let hasChanges = false;
 
     for (const annotRef of annotRefs) {
       const annot = pdfDoc.context.lookup(annotRef);
 
       if (!(annot instanceof PDFDict)) {
-        if (annotRef instanceof PDFRef) keptAnnots.push(annotRef);
+        keptAnnots.push(annotRef);
         continue;
       }
 
@@ -59,7 +65,7 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
       const subtypeStr = subtype instanceof PDFName ? subtype.decodeText() : '';
 
       if (subtypeStr === 'Widget') {
-        if (annotRef instanceof PDFRef) keptAnnots.push(annotRef);
+        keptAnnots.push(annotRef);
         continue;
       }
 
@@ -75,15 +81,24 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
         continue;
       }
 
+      function unsupported() {
+        if (preserveUnsupported) {
+          keptAnnots.push(annotRef);
+          retained++;
+        } else {
+          hasChanges = true;
+        }
+      }
+
       const apDict = annot.lookup(PDFName.of('AP'));
       if (!(apDict instanceof PDFDict)) {
-        hasChanges = true;
+        unsupported();
         continue;
       }
 
       let normalAppRef = apDict.get(PDFName.of('N'));
       if (!normalAppRef) {
-        hasChanges = true;
+        unsupported();
         continue;
       }
 
@@ -93,20 +108,20 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
         if (as instanceof PDFName && normalApp.has(as)) {
           normalAppRef = normalApp.get(as)!;
         } else {
-          hasChanges = true;
+          unsupported();
           continue;
         }
       }
 
       const rectObj = annot.lookup(PDFName.of('Rect'));
       if (!(rectObj instanceof PDFArray)) {
-        hasChanges = true;
+        unsupported();
         continue;
       }
 
       const rectNums = extractNumbers(rectObj, 4);
       if (!rectNums) {
-        hasChanges = true;
+        unsupported();
         continue;
       }
 
@@ -116,11 +131,15 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
       const y2 = Math.max(rectNums[1], rectNums[3]);
 
       if (x2 - x1 < 0.001 || y2 - y1 < 0.001) {
-        hasChanges = true;
+        unsupported();
         continue;
       }
 
       const resolvedStream = pdfDoc.context.lookup(normalAppRef);
+      if (preserveUnsupported && !(resolvedStream instanceof PDFStream)) {
+        unsupported();
+        continue;
+      }
       let bbox = [0, 0, x2 - x1, y2 - y1];
 
       const streamDict = resolveStreamDict(resolvedStream);
@@ -172,4 +191,5 @@ export function flattenAnnotations(pdfDoc: PDFDocument): void {
       }
     }
   }
+  return retained;
 }

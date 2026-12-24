@@ -386,11 +386,11 @@
             <i data-lucide="plus" class="faq-d-icon"></i>
           </summary>
           <p class="faq-d-a">
-            High keeps the full pixel dimensions with the lightest compression.
-            Medium, the default, re-encodes as JPEG at about 75 percent and
-            scales images down so the longest side is at most 2500 pixels; Low
-            uses about 50 percent and a 1500 pixel cap, which gives the smallest
-            files.
+            High embeds the decoded frame as PNG at full size, including its
+            transparency. Medium, the default, re-encodes as JPEG at about 75
+            percent and scales images down so the longest side is at most 2500
+            pixels; Low uses about 50 percent and a 1500 pixel cap, which gives
+            the smallest files.
           </p>
         </details>
         <details class="faq-d">
@@ -399,10 +399,9 @@
             <i data-lucide="plus" class="faq-d-icon"></i>
           </summary>
           <p class="faq-d-a">
-            No. Images are re-encoded through the browser's canvas as JPEG when
-            they're embedded, and JPEG has no alpha channel, so see-through
-            regions come out as a solid background. Flatten the image onto a
-            white background in an image editor first if that matters.
+            High keeps the alpha channel. Medium and Low put the image on white
+            before JPEG compression. A white PDF viewer may make both versions
+            look identical.
           </p>
         </details>
         <details class="faq-d">

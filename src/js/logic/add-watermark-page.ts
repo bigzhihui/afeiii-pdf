@@ -4,13 +4,13 @@ import {
   downloadFile,
   hexToRgb,
   formatBytes,
+  selectedPages,
   readFileAsArrayBuffer,
 } from '../utils/helpers.js';
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
 import {
   addTextWatermark,
   addImageWatermark,
-  parsePageRange,
   computeTileCenters,
 } from '../utils/pdf-operations.js';
 import {
@@ -275,9 +275,10 @@ async function changePage(newPageNum: number) {
 
   saveCurrentPageConfig();
   currentPageNum = newPageNum;
+  // Switch inputs before rendering so late previews cannot overwrite new edits.
+  loadPageConfig(currentPageNum);
   updatePageNavUI();
   await renderPreview();
-  loadPageConfig(currentPageNum);
   updateWatermarkOverlay();
 }
 
@@ -1051,6 +1052,7 @@ async function applyWatermark() {
     saveCurrentPageConfig();
     const pdfBytes = new Uint8Array(await pageState.pdfDoc.save());
     let resultBytes = pdfBytes;
+    const marked = new Set<number>();
 
     if (applyToAllPages) {
       const config = getCurrentConfig();
@@ -1059,11 +1061,22 @@ async function applyWatermark() {
       const pageRangeStr =
         (
           document.getElementById('page-range-input') as HTMLInputElement
-        )?.value.trim() || 'all';
+        )?.value.trim() ?? '';
       const pageIndices =
         pageRangeStr.toLowerCase() === 'all'
           ? undefined
-          : parsePageRange(pageRangeStr, pageState.pdfDoc!.getPageCount());
+          : selectedPages(pageRangeStr, pageState.pdfDoc!.getPageCount()).map(
+              (page) => page - 1
+            );
+      for (const index of pageIndices ?? pageState.pdfDoc!.getPageIndices())
+        marked.add(index);
+      if (pageIndices?.length === 0) {
+        showAlert(
+          'Invalid page range',
+          'Enter all or valid page numbers within this document.'
+        );
+        return;
+      }
 
       if (config.type === 'text') {
         const text = config.text;
@@ -1156,9 +1169,17 @@ async function applyWatermark() {
         if (!configGroups.has(key)) {
           configGroups.set(key, { config, indices: [] });
         }
+        marked.add(i - 1);
         configGroups.get(key)!.indices.push(i - 1);
       }
 
+      if (!configGroups.size) {
+        showAlert(
+          'Watermark required',
+          'Add text or an image to at least one page.'
+        );
+        return;
+      }
       for (const { config, indices } of configGroups.values()) {
         const posY = 1 - config.y;
 
@@ -1219,10 +1240,16 @@ async function applyWatermark() {
         data: resultBytes.slice(),
       }).promise;
       const flattenedDoc = await PDFLibDocument.create();
+      const original = pageState.pdfDoc!;
       const totalPages = watermarkedPdf.numPages;
       const renderScale = 2.5;
 
       for (let i = 1; i <= totalPages; i++) {
+        if (!marked.has(i - 1)) {
+          const [untouched] = await flattenedDoc.copyPages(original, [i - 1]);
+          flattenedDoc.addPage(untouched);
+          continue;
+        }
         showLoader(`Flattening page ${i} of ${totalPages}...`);
         const page = await watermarkedPdf.getPage(i);
         const unscaledVP = page.getViewport({ scale: 1 });
@@ -1255,6 +1282,7 @@ async function applyWatermark() {
         });
       }
 
+      await watermarkedPdf.destroy();
       resultBytes = new Uint8Array(await flattenedDoc.save());
     }
 

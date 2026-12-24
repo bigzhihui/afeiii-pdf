@@ -5,7 +5,12 @@
     "merge-compress-pdf": "PDF 怎么合并和压缩？顺序、清晰度与下载检查",
     "json-formatting": "JSON 怎么格式化？缩进、语法排查与数据注意事项",
     "resume-create-export": "在线简历怎么制作并导出 PDF？从建档到分享",
-    "website-check-report": "网站检测报告怎么看？DNS、SSL、HTTP 与配置提醒"
+    "website-check-report": "网站检测报告怎么看？DNS、SSL、HTTP 与配置提醒",
+    "pdf-text-ocr": "PDF 能看却无法复制？用两份相同版面的文件检查文字层",
+    "image-under-200kb": "图片怎么压到 200 KB 以内？同一张照片试了五档 JPG 质量",
+    "excel-csv-encoding": "Excel 打开 CSV 中文乱码，编号前面的 0 也没了，怎么恢复？",
+    "mp4-no-sound": "MP4 有画面没声音，怎么判断是没音轨、录到了静音，还是播放器的问题？",
+    "word-pdf-layout": "Word 导出 PDF 后签字行跑到第二页，怎么留在表格下面？"
   },
   "tools": {
     "home": "首页",
@@ -196,7 +201,6 @@
     "fix-page-size": "修复页面尺寸",
     "linearize-pdf": "线性化 PDF",
     "page-dimensions": "页面尺寸",
-    "remove-restrictions": "移除限制",
     "repair-pdf": "修复 PDF",
     "rasterize-pdf": "栅格化 PDF",
     "deskew-pdf": "校正 PDF",

@@ -124,7 +124,6 @@ const approved = {
     'remove-annotations',
     'remove-blank-pages',
     'remove-metadata',
-    'remove-restrictions',
     'repair-pdf',
     'reverse-pages',
     'rotate-custom',

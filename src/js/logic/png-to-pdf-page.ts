@@ -175,6 +175,8 @@ function sanitizeImageAsJpeg(imageBytes: Uint8Array | ArrayBuffer) {
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
 
       canvas.toBlob(
@@ -206,11 +208,11 @@ function sanitizeImageAsJpeg(imageBytes: Uint8Array | ArrayBuffer) {
 
 async function convertToPdf() {
   if (files.length === 0) {
-    showAlert('No Files', 'Please select at least one JPG file.');
+    showAlert('No Files', 'Please select at least one PNG file.');
     return;
   }
 
-  showLoader('Creating PDF from JPGs...');
+  showLoader('Creating PDF from PNG images...');
 
   try {
     const pdfDoc = await PDFLibDocument.create();
@@ -220,7 +222,8 @@ async function convertToPdf() {
       const originalBytes = await readFileAsArrayBuffer(file);
       const compressed = await compressImageBytes(
         new Uint8Array(originalBytes as ArrayBuffer),
-        quality
+        quality,
+        'png'
       );
       let embeddedImage;
 
@@ -247,7 +250,7 @@ async function convertToPdf() {
     const pdfBytes = await pdfDoc.save();
     downloadFile(
       new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' }),
-      'from_jpgs.pdf'
+      'from_pngs.pdf'
     );
     showAlert('Success', 'PDF created successfully!', 'success', () => {
       resetState();

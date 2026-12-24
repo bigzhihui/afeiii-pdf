@@ -1,3 +1,4 @@
+import { bookletPage, placePrintPage } from '../utils/print-layout.js';
 import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, formatBytes } from '../utils/helpers.js';
 import { createIcons, icons } from 'lucide';
@@ -200,6 +201,7 @@ async function generatePreview() {
   previewArea.innerHTML =
     '<p class="text-gray-400 text-center py-4">Generating preview...</p>';
 
+  const progress = previewArea.firstElementChild;
   const totalRounded = isBookletMode
     ? Math.ceil(totalPages / 4) * 4
     : totalPages;
@@ -234,7 +236,12 @@ async function generatePreview() {
     }
   }
 
-  previewArea.innerHTML = `<p class="text-indigo-400 text-sm mb-4 text-center">${totalPages} pages → ${numSheets} output sheets</p>`;
+  // A new file or a settings change may have invalidated this render.
+  if (previewArea.firstElementChild !== progress) {
+    pageThumbnails.forEach((bitmap) => bitmap.close());
+    return;
+  }
+  previewArea.innerHTML = `<p class="text-indigo-400 text-sm mb-4 text-center">${totalPages} pages → ${numSheets} output sides${isBookletMode ? ' on ' + numSheets / 2 + ' duplex sheets' : ''}</p>`;
 
   for (let sheetIndex = 0; sheetIndex < numSheets; sheetIndex++) {
     const canvas = document.createElement('canvas');
@@ -254,7 +261,7 @@ async function generatePreview() {
 
     const cellWidth = canvasWidth / cols;
     const cellHeight = canvasHeight / rows;
-    const padding = 4;
+    const padding = (10 * canvasWidth) / sheetWidth;
 
     ctx.strokeStyle = '#374151';
     ctx.lineWidth = 1;
@@ -276,25 +283,9 @@ async function generatePreview() {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const slotIndex = r * cols + c;
-        let pageNumber: number;
-
-        if (isBookletMode) {
-          const physicalSheet = Math.floor(sheetIndex / 2);
-          const isFrontSide = sheetIndex % 2 === 0;
-          if (isFrontSide) {
-            pageNumber =
-              c === 0
-                ? totalRounded - 2 * physicalSheet
-                : 2 * physicalSheet + 1;
-          } else {
-            pageNumber =
-              c === 0
-                ? 2 * physicalSheet + 2
-                : totalRounded - 2 * physicalSheet - 1;
-          }
-        } else {
-          pageNumber = sheetIndex * pagesPerSheet + slotIndex + 1;
-        }
+        const pageNumber = isBookletMode
+          ? bookletPage(sheetIndex, c, totalRounded)
+          : sheetIndex * pagesPerSheet + slotIndex + 1;
 
         const x = c * cellWidth + padding;
         const y = r * cellHeight + padding;
@@ -464,56 +455,20 @@ async function createBooklet() {
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const slotIndex = r * cols + c;
-          let pageNumber: number;
-
-          if (isBookletMode) {
-            const physicalSheet = Math.floor(sheetIndex / 2);
-            const isFrontSide = sheetIndex % 2 === 0;
-            if (isFrontSide) {
-              pageNumber =
-                c === 0
-                  ? totalRounded - 2 * physicalSheet
-                  : 2 * physicalSheet + 1;
-            } else {
-              pageNumber =
-                c === 0
-                  ? 2 * physicalSheet + 2
-                  : totalRounded - 2 * physicalSheet - 1;
-            }
-          } else {
-            pageNumber = sheetIndex * pagesPerSheet + slotIndex + 1;
-          }
-
-          if (pageNumber >= 1 && pageNumber <= totalPages) {
-            const [embeddedPage] = await outputDoc.embedPdf(sourceDoc, [
-              pageNumber - 1,
-            ]);
-            const { width: srcW, height: srcH } = embeddedPage;
-
-            const availableWidth = cellWidth - padding * 2;
-            const availableHeight = cellHeight - padding * 2;
-            const scale = Math.min(
-              availableWidth / srcW,
-              availableHeight / srcH
+          const pageNumber = isBookletMode
+            ? bookletPage(sheetIndex, c, totalRounded)
+            : sheetIndex * pagesPerSheet + slotIndex + 1;
+          if (pageNumber <= totalPages) {
+            await placePrintPage(
+              sourceDoc.getPage(pageNumber - 1),
+              outputPage,
+              {
+                x: c * cellWidth + padding,
+                y: sheetHeight - (r + 1) * cellHeight + padding,
+                width: cellWidth - 2 * padding,
+                height: cellHeight - 2 * padding,
+              }
             );
-
-            const scaledWidth = srcW * scale;
-            const scaledHeight = srcH * scale;
-
-            const x =
-              c * cellWidth + padding + (availableWidth - scaledWidth) / 2;
-            const y =
-              sheetHeight -
-              (r + 1) * cellHeight +
-              padding +
-              (availableHeight - scaledHeight) / 2;
-
-            outputPage.drawPage(embeddedPage, {
-              x,
-              y,
-              width: scaledWidth,
-              height: scaledHeight,
-            });
           }
         }
       }
@@ -548,6 +503,7 @@ function handleFileSelect(files: FileList | null) {
       file.type === 'application/pdf' ||
       file.name.toLowerCase().endsWith('.pdf')
     ) {
+      resetState();
       pageState.file = file;
       updateUI();
     }
@@ -605,6 +561,14 @@ document.addEventListener('DOMContentLoaded', function () {
       fileInput.value = '';
     });
   }
+
+  document.getElementById('tool-options')?.addEventListener('change', () => {
+    const preview = document.getElementById('booklet-preview');
+    if (preview)
+      preview.textContent =
+        'Generate a new preview to check the changed layout.';
+    if (downloadBtn) (downloadBtn as HTMLButtonElement).disabled = true;
+  });
 
   if (previewBtn) {
     previewBtn.addEventListener('click', generatePreview);

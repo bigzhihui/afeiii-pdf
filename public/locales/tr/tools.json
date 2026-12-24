@@ -260,7 +260,7 @@
     "invalidFileMessage": "Lütfen geçerli bir PDF dosyası yükleyin.",
     "loadingPdf": "PDF yükleniyor...",
     "protectedPdfTitle": "Korumalı PDF",
-    "protectedPdfMessage": "Bu PDF parola korumalıdır. Önce Şifre Çözme veya İzinleri Değiştir aracını kullanın.",
+    "protectedPdfMessage": "PDF korumalı. Belge sahibinden düzenleme izniniz olan şifrelenmemiş asıl dosyayı isteyin.",
     "loadErrorMessage": "PDF dosyası yüklenemedi. Dosya geçersiz, bozuk veya parola korumalı olabilir.",
     "fileMeta": "{{size}} • {{count}} sayfa",
     "ruleTitle": "Etiket Kuralı {{number}}",

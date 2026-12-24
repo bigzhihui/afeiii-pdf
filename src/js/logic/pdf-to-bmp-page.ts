@@ -110,9 +110,7 @@ async function convert() {
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const blob = await renderPage(page);
-        if (blob) {
-          zip.file(`page_${i}.bmp`, blob);
-        }
+        zip.file(`page_${i}.bmp`, blob);
       }
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -135,7 +133,7 @@ async function convert() {
   }
 }
 
-async function renderPage(page: PDFPageProxy): Promise<Blob | null> {
+async function renderPage(page: PDFPageProxy): Promise<Blob> {
   const viewport = page.getViewport({ scale: 2.0 });
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -148,10 +146,32 @@ async function renderPage(page: PDFPageProxy): Promise<Blob | null> {
     canvas,
   }).promise;
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/bmp')
-  );
-  return blob;
+  // Canvas silently substitutes PNG for BMP. Write a 24-bit Windows bitmap.
+  const { width, height } = canvas;
+  const pixels = context!.getImageData(0, 0, width, height).data;
+  const stride = Math.ceil((width * 3) / 4) * 4;
+  const bytes = new Uint8Array(54 + stride * height);
+  const header = new DataView(bytes.buffer);
+  bytes.set([0x42, 0x4d]);
+  header.setUint32(2, bytes.length, true);
+  header.setUint32(10, 54, true);
+  header.setUint32(14, 40, true);
+  header.setInt32(18, width, true);
+  header.setInt32(22, height, true);
+  header.setUint16(26, 1, true);
+  header.setUint16(28, 24, true);
+  header.setUint32(34, stride * height, true);
+  // Rows are bottom-up, with BGR pixels and zero padding to four bytes.
+  for (let y = 0; y < height; y++) {
+    let dst = 54 + (height - 1 - y) * stride;
+    let src = y * width * 4;
+    for (let x = 0; x < width; x++, src += 4) {
+      bytes[dst++] = pixels[src + 2];
+      bytes[dst++] = pixels[src + 1];
+      bytes[dst++] = pixels[src];
+    }
+  }
+  return new Blob([bytes], { type: 'image/bmp' });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

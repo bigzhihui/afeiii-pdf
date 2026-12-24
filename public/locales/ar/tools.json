@@ -362,7 +362,7 @@
     "invalidFileMessage": "يرجى رفع ملف PDF صالح.",
     "loadingPdf": "جارٍ تحميل ملف PDF...",
     "protectedPdfTitle": "ملف PDF محمي",
-    "protectedPdfMessage": "هذا الملف محمي بكلمة مرور. يرجى استخدام أداة فك التشفير أو تغيير الأذونات أولاً.",
+    "protectedPdfMessage": "هذا الملف محمي. اطلب من المالك نسخة أصلية غير مشفرة يُسمح لك بتعديلها.",
     "loadErrorMessage": "تعذر تحميل ملف PDF. قد يكون الملف غير صالح أو تالفًا أو محميًا بكلمة مرور.",
     "fileMeta": "{{size}} • {{count}} صفحات",
     "ruleTitle": "قاعدة التسمية {{number}}",

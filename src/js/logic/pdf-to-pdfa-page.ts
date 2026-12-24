@@ -95,7 +95,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const preFlattenCheckbox = document.getElementById(
+    'pre-flatten'
+  ) as HTMLInputElement;
   const resetState = () => {
+    preFlattenCheckbox.checked = false;
     state.files = [];
     state.pdfDoc = null;
 
@@ -115,38 +119,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
       state.files = await batchDecryptIfNeeded(state.files);
 
+      if (!state.files.length) return;
+      const shouldPreFlatten = preFlattenCheckbox.checked;
+      if (shouldPreFlatten && !isPyMuPDFAvailable()) {
+        showWasmRequiredDialog('pymupdf');
+        return;
+      }
+      async function prepare(originalFile: File) {
+        if (!shouldPreFlatten) return originalFile;
+        showLoader('Pre-flattening PDF...');
+        const pymupdf = await loadPyMuPDF();
+
+        // Rasterize PDF to images and back to PDF (300 DPI for quality)
+        const flattenedBlob = await (pymupdf as PyMuPDFInstance).rasterizePdf(
+          originalFile,
+          {
+            dpi: 300,
+            format: 'png',
+          }
+        );
+
+        return new File([flattenedBlob], originalFile.name, {
+          type: 'application/pdf',
+        });
+      }
+
       if (state.files.length === 1) {
         const originalFile = state.files[0];
-        const preFlattenCheckbox = document.getElementById(
-          'pre-flatten'
-        ) as HTMLInputElement;
-        const shouldPreFlatten = preFlattenCheckbox?.checked || false;
-
-        let fileToConvert = originalFile;
-
-        // Pre-flatten using PyMuPDF rasterization if checkbox is checked
-        if (shouldPreFlatten) {
-          if (!isPyMuPDFAvailable()) {
-            showWasmRequiredDialog('pymupdf');
-            return;
-          }
-
-          showLoader('Pre-flattening PDF...');
-          const pymupdf = await loadPyMuPDF();
-
-          // Rasterize PDF to images and back to PDF (300 DPI for quality)
-          const flattenedBlob = await (pymupdf as PyMuPDFInstance).rasterizePdf(
-            originalFile,
-            {
-              dpi: 300,
-              format: 'png',
-            }
-          );
-
-          fileToConvert = new File([flattenedBlob], originalFile.name, {
-            type: 'application/pdf',
-          });
-        }
+        const fileToConvert = await prepare(originalFile);
 
         showLoader('Initializing Ghostscript...');
 
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         showAlert(
           'Conversion Complete',
-          `Successfully converted ${originalFile.name} to ${level}.`,
+          `Processed ${originalFile.name} using ${level}. Check the result with a PDF/A validator before archiving.`,
           'success',
           () => resetState()
         );
@@ -180,8 +180,10 @@ document.addEventListener('DOMContentLoaded', () => {
             `Converting ${i + 1}/${state.files.length}: ${file.name}...`
           );
 
-          const convertedBlob = await convertFileToPdfA(file, level, (msg) =>
-            showLoader(msg)
+          const convertedBlob = await convertFileToPdfA(
+            await prepare(file),
+            level,
+            (msg) => showLoader(msg)
           );
 
           const baseName = file.name.replace(/\.pdf$/i, '');
@@ -201,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         showAlert(
           'Conversion Complete',
-          `Successfully converted ${state.files.length} PDF(s) to ${level}.`,
+          `Processed ${state.files.length} PDF(s) using ${level}. Check the result with a PDF/A validator before archiving.`,
           'success',
           () => resetState()
         );

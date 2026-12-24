@@ -116,7 +116,10 @@ const init = async () => {
       if (toolsHeader) {
         // Detail pages keep their localized title when shared startup runs.
         const brandName = __BRAND_NAME__ || 'BentoPDF';
-        document.title = `${brandName} - ${t('simpleMode.title')}`;
+        const pageTitle = t('afeiiiIntro.pageTitle', {
+          defaultValue: t('simpleMode.title'),
+        });
+        document.title = `${brandName} - ${pageTitle}`;
         const metaTitle =
           document.querySelector<HTMLMetaElement>('meta[name="title"]');
         const metaDescription = document.querySelector<HTMLMetaElement>(

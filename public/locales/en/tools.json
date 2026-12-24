@@ -426,7 +426,7 @@
     "invalidFileMessage": "Please upload a valid PDF file.",
     "loadingPdf": "Loading PDF...",
     "protectedPdfTitle": "Protected PDF",
-    "protectedPdfMessage": "This PDF is password-protected. Please use the Decrypt or Change Permissions tool first.",
+    "protectedPdfMessage": "This PDF is protected. Ask the owner for an unencrypted original you may edit.",
     "loadErrorMessage": "Failed to load PDF file. The file may be invalid, corrupted, or password-protected.",
     "fileMeta": "{{size}} • {{count}} pages",
     "ruleTitle": "Label Rule {{number}}",
@@ -520,14 +520,14 @@
   },
   "removeAnnotations": {
     "name": "Remove Annotations",
-    "subtitle": "Strip comments, highlights, and links."
+    "subtitle": "Remove comments, links, signatures and filled form fields on all pages. Keep the original. This does not redact printed text."
   },
   "pdfFormFiller": {
     "name": "PDF Form Filler",
     "subtitle": "Fill in forms directly in the browser. Also supports XFA forms.",
     "uploadHint": "Upload a PDF with form fields. Fill them directly in the viewer below, then click the button to save and download the filled form. Also supports XFA forms.",
     "xfaNoteTitle": "Note on XFA Forms:",
-    "xfaNoteDescription": "XFA (XML Forms Architecture) is a legacy format that's only supported by certain PDF viewers like BentoPDF and Firefox. If you open an XFA PDF in other software and see blank pages or no form fields, it means that viewer doesn't support XFA. To view and fill XFA forms properly, use Firefox or BentoPDF's Form Filler."
+    "xfaNoteDescription": "Some legacy XFA forms rely on features that this viewer may not display. If pages or controls are missing, ask the sender for a standard fillable PDF."
   },
   "createPdfForm": {
     "name": "Create PDF Form",
@@ -538,7 +538,7 @@
   "removeBlankPages": {
     "name": "Remove Blank Pages",
     "subtitle": "Automatically detect and delete blank pages.",
-    "sensitivityHint": "Higher = stricter, only purely blank pages. Lower = allows pages with some content."
+    "sensitivityHint": "Higher values allow fewer dark pixels. Run detection again after changing this setting."
   },
   "imageToPdf": {
     "name": "Images to PDF",
@@ -603,9 +603,9 @@
   },
   "jsonToPdf": {
     "name": "JSON to PDF",
-    "subtitle": "Convert JSON files to PDF format.",
+    "subtitle": "Restore PDFs from PDF to JSON exports. Download the rebuilt files in a ZIP.",
     "noteLabel": "Note:",
-    "noteText": "Only JSON files created by the PDF-to-JSON converter tool are supported. Standard JSON files from other tools will not work.",
+    "noteText": "Extract the .json file from the PDF to JSON ZIP first. API responses and ordinary data files cannot be restored.",
     "acceptedFormats": "Multiple JSON files",
     "status": {
       "selectAtLeastOne": "Please select at least 1 JSON file",
@@ -616,6 +616,7 @@
       "creatingZip": "Creating ZIP file...",
       "success": "JSON files converted to PDF successfully! ZIP download started.",
       "zipError": "Error creating ZIP: {{message}}",
+      "invalidExport": "File {{position}} cannot be restored. Extract a fresh .json file from PDF to JSON. API data, ZIP archives and damaged exports are unsupported.",
       "workerError": "Worker Error: {{message}}",
       "getStarted": "Select JSON files to get started"
     }
@@ -998,7 +999,7 @@
   },
   "flattenPdf": {
     "name": "Flatten PDF",
-    "subtitle": "Make form fields and annotations non-editable."
+    "subtitle": "Flatten filled forms and supported annotations, then review the saved PDF."
   },
   "removeMetadata": {
     "name": "Remove Metadata",
@@ -1006,7 +1007,32 @@
   },
   "changePermissions": {
     "name": "Change Permissions",
-    "subtitle": "Set or change user permissions on a PDF."
+    "subtitle": "Set permissions only on unencrypted originals you own or are authorized to manage.",
+    "user": "New User Password",
+    "owner": "New Owner Password",
+    "userPlaceholder": "Password to open PDF",
+    "ownerPlaceholder": "Password for permissions",
+    "ownerHint": "Required. Store this password separately from the PDF.",
+    "permissions": "Permissions (requires owner password)",
+    "print": "Allow Printing",
+    "copy": "Allow Copying and Content Extraction",
+    "modify": "Allow Modifying",
+    "annotate": "Allow Annotating",
+    "fill": "Allow Filling Forms",
+    "assemble": "Allow Document Assembly",
+    "ok": "OK",
+    "noFile": "No File",
+    "choose": "Please upload a PDF file first.",
+    "required": "Owner Password Required",
+    "requiredText": "An owner password is required when setting permissions",
+    "reading": "Reading PDF...",
+    "protected": "Protected PDF",
+    "protectedText": "Use an unencrypted original you are authorized to manage.",
+    "preparing": "Preparing download...",
+    "success": "Success",
+    "done": "PDF permissions changed successfully!",
+    "failed": "Processing Failed",
+    "retry": "Choose a valid, unencrypted PDF you are authorized to manage."
   },
   "odtToPdf": {
     "name": "ODT to PDF",

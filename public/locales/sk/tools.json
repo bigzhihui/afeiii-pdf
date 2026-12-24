@@ -260,7 +260,7 @@
     "invalidFileMessage": "Nahrajte platný súbor PDF.",
     "loadingPdf": "Načítavanie PDF...",
     "protectedPdfTitle": "Chránené PDF",
-    "protectedPdfMessage": "Toto PDF je chránené heslom. Najskôr použite nástroj na Dešifrovanie alebo Zmenu oprávnení.",
+    "protectedPdfMessage": "PDF je chránené. Požiadajte vlastníka o nezašifrovaný originál, ktorý smiete upravovať.",
     "loadErrorMessage": "Nepodarilo sa načítať PDF súbor. Súbor môže byť neplatný, poškodený alebo chránený heslom.",
     "fileMeta": "{{size}} • {{count}} strán",
     "ruleTitle": "Pravidlo označovania {{number}}",

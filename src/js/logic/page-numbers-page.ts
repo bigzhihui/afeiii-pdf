@@ -156,10 +156,10 @@ async function addPageNumbers() {
   try {
     const position = (document.getElementById('position') as HTMLSelectElement)
       .value as PageNumberPosition;
-    const fontSize =
-      parseInt(
-        (document.getElementById('font-size') as HTMLInputElement).value
-      ) || 12;
+    const sizeInput = document.getElementById('font-size') as HTMLInputElement;
+    if (!sizeInput.value || !sizeInput.checkValidity())
+      throw new Error('Enter a font size from 6 to 72 points.');
+    const fontSize = sizeInput.valueAsNumber;
     const format =
       (document.getElementById('number-format') as HTMLSelectElement).value ===
       'page_x_of_y'
@@ -188,7 +188,10 @@ async function addPageNumbers() {
     });
   } catch (e) {
     console.error(e);
-    showAlert('Error', 'Could not add page numbers.');
+    showAlert(
+      'Error',
+      e instanceof Error ? e.message : 'Could not add page numbers.'
+    );
   } finally {
     hideLoader();
   }

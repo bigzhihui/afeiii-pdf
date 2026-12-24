@@ -142,7 +142,7 @@
     "invalidFileMessage": "Proszę przesłać prawidłowy plik PDF.",
     "loadingPdf": "Wczytywanie pliku PDF...",
     "protectedPdfTitle": "Chroniony plik PDF",
-    "protectedPdfMessage": "Ten plik PDF jest chroniony hasłem. Użyj najpierw narzędzia Odszyfruj lub Zmień uprawnienia.",
+    "protectedPdfMessage": "Ten PDF jest chroniony. Poproś właściciela o niezaszyfrowany oryginał, który możesz edytować.",
     "loadErrorMessage": "Nie udało się załadować pliku PDF. Plik może być nieprawidłowy, uszkodzony lub chroniony hasłem.",
     "fileMeta": "{{size}} • {{count}} stron",
     "ruleTitle": "Reguła etykiety {{number}}",

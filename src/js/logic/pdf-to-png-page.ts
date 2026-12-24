@@ -116,9 +116,7 @@ async function convert() {
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const blob = await renderPage(page, scale);
-        if (blob) {
-          zip.file(`page_${i}.png`, blob);
-        }
+        zip.file(`page_${i}.png`, blob);
       }
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -141,10 +139,7 @@ async function convert() {
   }
 }
 
-async function renderPage(
-  page: PDFPageProxy,
-  scale: number
-): Promise<Blob | null> {
+async function renderPage(page: PDFPageProxy, scale: number): Promise<Blob> {
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -160,6 +155,7 @@ async function renderPage(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png')
   );
+  if (!blob) throw new Error('Could not encode the page as PNG');
   return blob;
 }
 

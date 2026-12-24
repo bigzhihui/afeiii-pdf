@@ -97,6 +97,10 @@ function createPageWrapper(
   const rotateLeftBtn = document.createElement('button');
   rotateLeftBtn.className =
     'flex items-center gap-1 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded border border-gray-600 text-xs cursor-pointer';
+  rotateLeftBtn.setAttribute(
+    'aria-label',
+    'Rotate page ' + (pageIndex + 1) + ' left'
+  );
   rotateLeftBtn.innerHTML = '<i data-lucide="rotate-ccw" class="w-3 h-3"></i>';
   rotateLeftBtn.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -112,6 +116,10 @@ function createPageWrapper(
   const rotateRightBtn = document.createElement('button');
   rotateRightBtn.className =
     'flex items-center gap-1 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded border border-gray-600 text-xs cursor-pointer';
+  rotateRightBtn.setAttribute(
+    'aria-label',
+    'Rotate page ' + (pageIndex + 1) + ' right'
+  );
   rotateRightBtn.innerHTML = '<i data-lucide="rotate-cw" class="w-3 h-3"></i>';
   rotateRightBtn.addEventListener('click', function (e) {
     e.stopPropagation();

@@ -15,7 +15,11 @@ export interface PDFViewerApplication {
   eventBus?: PDFViewerEventBus;
   pdfDocument?: {
     saveDocument: (storage: unknown) => Promise<ArrayBuffer>;
-    annotationStorage: unknown;
+    annotationStorage: {
+      serializable: {
+        map: Map<string, { isSignature?: boolean; deleted?: boolean }> | null;
+      };
+    };
   };
 }
 

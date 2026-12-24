@@ -1,4 +1,5 @@
-import { PDFDocument, PDFName } from 'pdf-lib';
+import type { PDFDocument } from 'pdf-lib';
+import { removeAllAnnotations } from '../utils/sanitize.js';
 import { createIcons, icons } from 'lucide';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
 import { loadPdfDocument } from '../utils/load-pdf-document.js';
@@ -131,18 +132,7 @@ async function processRemoveAnnotations() {
 
   showLoader('Removing annotations...');
   try {
-    const pages = pageState.pdfDoc.getPages();
-
-    // Remove all annotations from all pages
-    for (let i = 0; i < pages.length; i++) {
-      const page = pages[i];
-      const annotRefs = page.node.Annots()?.asArray() || [];
-      if (annotRefs.length > 0) {
-        page.node.delete(PDFName.of('Annots'));
-      }
-    }
-
-    const newPdfBytes = await pageState.pdfDoc.save();
+    const newPdfBytes = await removeAllAnnotations(pageState.pdfDoc);
     downloadFile(
       new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }),
       pageState.file?.name || 'document.pdf'

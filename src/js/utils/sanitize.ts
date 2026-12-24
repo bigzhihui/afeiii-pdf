@@ -1,4 +1,12 @@
-import { PDFDocument, PDFName, PDFDict, PDFArray } from 'pdf-lib';
+import {
+  PDFDocument,
+  PDFName,
+  PDFDict,
+  PDFArray,
+  PDFObject,
+  PDFRef,
+  PDFStream,
+} from 'pdf-lib';
 import { loadPdfDocument } from './load-pdf-document.js';
 import type { PDFDocumentInternal } from '@/types';
 
@@ -56,59 +64,74 @@ export const defaultSanitizeOptions: SanitizeOptions = {
   removeFonts: false,
 };
 
-function removeMetadataFromDoc(pdfDoc: PDFDocument) {
-  const infoDict = (pdfDoc as unknown as PDFDocumentInternal).getInfoDict();
-  const allKeys = infoDict.keys();
-  allKeys.forEach((key: PDFName) => {
-    infoDict.delete(key);
-  });
+export function removeMetadataFromDoc(pdfDoc: PDFDocument) {
+  const info = (pdfDoc as unknown as PDFDocumentInternal).getInfoDict();
+  for (const key of info.keys()) info.delete(key);
+  pdfDoc.catalog.delete(PDFName.of('Metadata'));
+  pdfDoc.catalog.delete(PDFName.of('PieceInfo'));
+  delete pdfDoc.context.trailerInfo.ID;
+}
 
-  pdfDoc.setTitle('');
-  pdfDoc.setAuthor('');
-  pdfDoc.setSubject('');
-  pdfDoc.setKeywords([]);
-  pdfDoc.setCreator('');
-  pdfDoc.setProducer('');
-
-  try {
-    const catalogDict = getCatalogDict(pdfDoc);
-    if (catalogDict.has(PDFName.of('Metadata'))) {
-      catalogDict.delete(PDFName.of('Metadata'));
+// pdf-lib writes even detached objects. Follow only live trailer roots, including
+// indirect arrays and stream dictionaries, after pending assets are registered.
+export async function saveCleanCopy(
+  doc: PDFDocument,
+  removed?: Set<PDFObject>
+) {
+  await doc.flush();
+  const { context } = doc;
+  const pending: (PDFObject | undefined)[] = Object.values(context.trailerInfo);
+  const seen = new Set<PDFObject>();
+  while (pending.length) {
+    const item = pending.pop();
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    if (item instanceof PDFRef) pending.push(context.lookup(item));
+    else if (item instanceof PDFStream) pending.push(item.dict);
+    else if (item instanceof PDFDict) {
+      // Tagged PDFs can also point to an annotation through a direct OBJR.
+      if (removed) {
+        const obj = PDFName.of('Obj');
+        const target = item.get(obj);
+        if (target && removed.has(target)) item.delete(obj);
+      }
+      for (const value of item.values()) pending.push(value);
+    } else if (item instanceof PDFArray) {
+      for (const value of item.asArray()) pending.push(value);
     }
-  } catch (e: unknown) {
-    console.warn('Could not remove XMP metadata:', getErrorMessage(e));
   }
+  for (const [ref] of context.enumerateIndirectObjects()) {
+    if (!seen.has(ref)) context.delete(ref);
+  }
+  return doc.save();
+}
 
-  try {
-    const context = pdfDoc.context;
-    if (context.trailerInfo) {
-      delete context.trailerInfo.ID;
-    }
-  } catch (e: unknown) {
-    console.warn('Could not remove document IDs:', getErrorMessage(e));
+// The standalone tool removes widgets too. Clear their form tree and tagged
+// object references so neither route keeps the removed annotation data alive.
+export async function removeAllAnnotations(doc: PDFDocument) {
+  const removed = new Set<PDFObject>();
+  const annots = PDFName.of('Annots');
+  for (const page of doc.getPages()) {
+    for (const ref of page.node.Annots()?.asArray() ?? []) removed.add(ref);
+    page.node.delete(annots);
   }
-
-  try {
-    const catalogDict = getCatalogDict(pdfDoc);
-    if (catalogDict.has(PDFName.of('PieceInfo'))) {
-      catalogDict.delete(PDFName.of('PieceInfo'));
-    }
-  } catch (e: unknown) {
-    console.warn('Could not remove PieceInfo:', getErrorMessage(e));
-  }
+  doc.catalog.delete(PDFName.of('AcroForm'));
+  return saveCleanCopy(doc, removed);
 }
 
 function removeAnnotationsFromDoc(pdfDoc: PDFDocument) {
   const pages = pdfDoc.getPages();
   for (const page of pages) {
-    try {
-      page.node.delete(PDFName.of('Annots'));
-    } catch (e: unknown) {
-      console.warn(
-        'Could not remove annotations from page:',
-        getErrorMessage(e)
-      );
-    }
+    // Links and form controls have separate options in the sanitizer.
+    const annots = page.node.Annots();
+    if (!annots) continue;
+    const keep = annots.asArray().filter((ref) => {
+      const type = lookupAsDict(pdfDoc, ref)?.get(PDFName.of('Subtype'));
+      return type === PDFName.of('Link') || type === PDFName.of('Widget');
+    });
+    if (keep.length)
+      page.node.set(PDFName.of('Annots'), pdfDoc.context.obj(keep));
+    else page.node.delete(PDFName.of('Annots'));
   }
 }
 
@@ -228,15 +251,13 @@ function removeJavascriptFromDoc(pdfDoc: PDFDocument) {
 function removeEmbeddedFilesFromDoc(pdfDoc: PDFDocument) {
   const catalogDict = getCatalogDict(pdfDoc);
 
+  catalogDict.delete(PDFName.of('AF'));
+  for (const page of pdfDoc.getPages()) page.node.delete(PDFName.of('AF'));
   const namesRef = catalogDict.get(PDFName.of('Names'));
   if (namesRef) {
-    try {
-      const namesDict = lookupAsDict(pdfDoc, namesRef);
-      if (namesDict?.has(PDFName.of('EmbeddedFiles'))) {
-        namesDict.delete(PDFName.of('EmbeddedFiles'));
-      }
-    } catch (e: unknown) {
-      console.warn('Could not access Names/EmbeddedFiles:', getErrorMessage(e));
+    const namesDict = lookupAsDict(pdfDoc, namesRef);
+    if (namesDict?.has(PDFName.of('EmbeddedFiles'))) {
+      namesDict.delete(PDFName.of('EmbeddedFiles'));
     }
   }
 
@@ -246,38 +267,32 @@ function removeEmbeddedFilesFromDoc(pdfDoc: PDFDocument) {
 
   const pages = pdfDoc.getPages();
   for (const page of pages) {
-    try {
-      const annotRefs = page.node.Annots()?.asArray() || [];
-      const annotsToKeep = [];
+    const annotRefs = page.node.Annots()?.asArray() || [];
+    const annotsToKeep = [];
 
-      for (const ref of annotRefs) {
-        try {
-          const annot = lookupAsDict(pdfDoc, ref);
-          const subtype = annot
-            ?.get(PDFName.of('Subtype'))
-            ?.toString()
-            .substring(1);
+    for (const ref of annotRefs) {
+      try {
+        const annot = lookupAsDict(pdfDoc, ref);
+        const subtype = annot
+          ?.get(PDFName.of('Subtype'))
+          ?.toString()
+          .substring(1);
 
-          if (subtype !== 'FileAttachment') {
-            annotsToKeep.push(ref);
-          }
-        } catch {
+        if (subtype !== 'FileAttachment') {
           annotsToKeep.push(ref);
         }
+      } catch {
+        annotsToKeep.push(ref);
       }
+    }
 
-      if (annotsToKeep.length !== annotRefs.length) {
-        if (annotsToKeep.length > 0) {
-          const newAnnotsArray = pdfDoc.context.obj(annotsToKeep);
-          page.node.set(PDFName.of('Annots'), newAnnotsArray);
-        } else {
-          page.node.delete(PDFName.of('Annots'));
-        }
+    if (annotsToKeep.length !== annotRefs.length) {
+      if (annotsToKeep.length > 0) {
+        const newAnnotsArray = pdfDoc.context.obj(annotsToKeep);
+        page.node.set(PDFName.of('Annots'), newAnnotsArray);
+      } else {
+        page.node.delete(PDFName.of('Annots'));
       }
-    } catch (pageError: unknown) {
-      console.warn(
-        `Could not process page for attachments: ${getErrorMessage(pageError)}`
-      );
     }
   }
 
@@ -593,11 +608,7 @@ export async function sanitizePdf(
   }
 
   if (options.removeEmbeddedFiles) {
-    try {
-      removeEmbeddedFilesFromDoc(pdfDoc);
-    } catch (e: unknown) {
-      console.warn(`Could not remove embedded files: ${getErrorMessage(e)}`);
-    }
+    removeEmbeddedFilesFromDoc(pdfDoc);
   }
 
   if (options.removeLayers) {
@@ -640,6 +651,6 @@ export async function sanitizePdf(
     }
   }
 
-  const savedBytes = await pdfDoc.save();
+  const savedBytes = await saveCleanCopy(pdfDoc);
   return { pdfDoc, bytes: new Uint8Array(savedBytes) };
 }

@@ -72,6 +72,8 @@ for (const page of excludedPages) {
   for (const language of ['', ...languages]) {
     for (const target of [
       join(dist, language, `${page}.html`),
+      join(dist, language, `${page}.html.br`),
+      join(dist, language, `${page}.html.gz`),
       join(dist, language, page),
     ]) {
       if (existsSync(target)) {
@@ -553,6 +555,16 @@ const walk = (dir) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       walk(path);
+    } else if (
+      disabledTools.has('remove-restrictions') &&
+      dir === join(dist, 'assets') &&
+      /^remove-restrictions-[\w-]+\.js(?:\.map)?(?:\.(?:br|gz))?$/.test(
+        entry.name
+      )
+    ) {
+      // Vite emits a standalone entry even after its HTML is excluded.
+      rmSync(path);
+      excludedFiles++;
     } else if (
       /\.(br|gz)$/.test(path) &&
       existsSync(path.replace(/\.(br|gz)$/, ''))

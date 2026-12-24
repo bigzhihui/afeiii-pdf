@@ -260,7 +260,7 @@
     "invalidFileMessage": "Bitte laden Sie eine gültige PDF-Datei hoch.",
     "loadingPdf": "PDF wird geladen...",
     "protectedPdfTitle": "Geschützte PDF",
-    "protectedPdfMessage": "Diese PDF ist passwortgeschützt. Bitte verwenden Sie zuerst das Werkzeug Entschlüsseln oder Berechtigungen ändern.",
+    "protectedPdfMessage": "Diese PDF ist geschützt. Bitten Sie den Eigentümer um ein unverschlüsseltes Original, das Sie bearbeiten dürfen.",
     "loadErrorMessage": "Die PDF-Datei konnte nicht geladen werden. Die Datei ist möglicherweise ungültig, beschädigt oder passwortgeschützt.",
     "fileMeta": "{{size}} • {{count}} Seiten",
     "ruleTitle": "Beschriftungsregel {{number}}",

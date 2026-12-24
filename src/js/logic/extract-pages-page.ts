@@ -1,10 +1,6 @@
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
-import {
-  formatBytes,
-  downloadFile,
-  parsePageRanges,
-} from '../utils/helpers.js';
+import { formatBytes, downloadFile, selectedPages } from '../utils/helpers.js';
 import { PDFDocument } from 'pdf-lib';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
 import JSZip from 'jszip';
@@ -166,12 +162,15 @@ async function extractPages() {
     return;
   }
 
-  const pagesToExtract = parsePageRanges(
+  const pagesToExtract = selectedPages(
     pagesInput.value,
     extractState.totalPages
-  ).map((i) => i + 1);
+  );
   if (pagesToExtract.length === 0) {
-    showAlert('Invalid Pages', 'No valid page numbers found.');
+    showAlert(
+      'Invalid Pages',
+      'Check every page and range. Use whole numbers within this document.'
+    );
     return;
   }
 
@@ -179,7 +178,8 @@ async function extractPages() {
 
   try {
     const zip = new JSZip();
-    const baseName = extractState.file?.name.replace('.pdf', '') || 'document';
+    const baseName =
+      extractState.file?.name.replace(/\.pdf$/i, '') || 'document';
 
     for (const pageNum of pagesToExtract) {
       const newPdf = await PDFDocument.create();

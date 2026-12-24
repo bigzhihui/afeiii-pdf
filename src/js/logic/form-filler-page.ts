@@ -1,4 +1,5 @@
 // Self-contained Form Filler logic for standalone page
+import type { PDFViewerWindow } from '@/types';
 import { createIcons, icons } from 'lucide';
 import { getPDFDocument } from '../utils/helpers.js';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
@@ -99,6 +100,10 @@ function updateFileDisplay() {
 }
 
 function resetState() {
+  if (viewerIframe) {
+    const file = new URL(viewerIframe.src).searchParams.get('file');
+    if (file?.startsWith('blob:')) URL.revokeObjectURL(file);
+  }
   viewerIframe = null;
   viewerReady = false;
   currentFile = null;
@@ -135,6 +140,7 @@ async function handleFileUpload(file: File) {
     const result = await loadPdfWithPasswordPrompt(file);
     if (!result) return;
     result.pdf.destroy();
+    if (viewerIframe) resetState();
     currentFile = result.file;
     updateFileDisplay();
     await setupFormViewer();
@@ -239,6 +245,13 @@ async function processAndDownloadForm() {
       return;
     }
 
+    if (!(viewerWindow as PDFViewerWindow).PDFViewerApplication?.pdfDocument) {
+      showAlert(
+        'Viewer not ready',
+        'Wait until the form is visible before saving.'
+      );
+      return;
+    }
     const viewerDoc = viewerWindow.document;
     if (!viewerDoc) {
       console.error('Cannot access iframe document');

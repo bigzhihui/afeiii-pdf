@@ -1,3 +1,4 @@
+import { deduplicateFileName } from '../utils/deduplicate-filename.js';
 import JSZip from 'jszip';
 import {
   downloadFile,
@@ -43,8 +44,9 @@ function showStatus(
   statusMessage.classList.remove('hidden');
 }
 
-function hideStatus() {
-  statusMessage.classList.add('hidden');
+function finishConversion() {
+  jsonFilesInput.disabled = false;
+  convertBtn.disabled = !selectedFiles.length;
 }
 
 function updateFileList() {
@@ -87,6 +89,7 @@ async function convertJSONsToPDF() {
 
   try {
     convertBtn.disabled = true;
+    jsonFilesInput.disabled = true;
     showStatus(t('tools:jsonToPdf.status.readingFiles'), 'info');
 
     const fileBuffers = await Promise.all(
@@ -113,13 +116,33 @@ async function convertJSONsToPDF() {
       }),
       'error'
     );
-    convertBtn.disabled = false;
+    finishConversion();
   }
 }
 
-worker.onmessage = async (e: MessageEvent) => {
-  convertBtn.disabled = false;
+worker.onerror = () => {
+  finishConversion();
+  showStatus(
+    t('tools:jsonToPdf.status.workerError', {
+      message: t('common.unknownError'),
+    }),
+    'error'
+  );
+};
 
+worker.onmessage = async (e: MessageEvent) => {
+  if (e.data.status === 'invalid') {
+    finishConversion();
+    showStatus(
+      t('tools:jsonToPdf.status.invalidExport', {
+        position: e.data.index + 1,
+        defaultValue:
+          'File {{position}} cannot be restored. Select an extracted PDF to JSON export. API data, ZIP archives and damaged exports are unsupported.',
+      }),
+      'error'
+    );
+    return;
+  }
   if (e.data.status === 'success') {
     const pdfFiles = e.data.pdfFiles as Array<{
       name: string;
@@ -130,17 +153,17 @@ worker.onmessage = async (e: MessageEvent) => {
       showStatus(t('tools:jsonToPdf.status.creatingZip'), 'info');
 
       const zip = new JSZip();
+      const names = new Set<string>();
       pdfFiles.forEach(({ name, data }) => {
-        const pdfName = name.replace(/\.json$/i, '.pdf');
+        const pdfName = deduplicateFileName(
+          name.replace(/\.json$/i, '') + '.pdf',
+          names
+        );
         const uint8Array = new Uint8Array(data);
         zip.file(pdfName, uint8Array);
       });
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(zipBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'jsons-to-pdf.zip';
       downloadFile(zipBlob, 'jsons-to-pdf.zip');
 
       showStatus(t('tools:jsonToPdf.status.success'), 'success');
@@ -149,11 +172,6 @@ worker.onmessage = async (e: MessageEvent) => {
       jsonFilesInput.value = '';
       fileListDiv.innerHTML = '';
       fileListDiv.classList.add('hidden');
-      convertBtn.disabled = true;
-
-      setTimeout(() => {
-        hideStatus();
-      }, 3000);
     } catch (error) {
       console.error('Error creating ZIP:', error);
       showStatus(
@@ -166,12 +184,13 @@ worker.onmessage = async (e: MessageEvent) => {
     }
   } else if (e.data.status === 'error') {
     const errorMessage = e.data.message || t('common.unknownError');
-    console.error('Worker Error:', errorMessage);
+    // Engine loading errors are distinct from invalid input.
     showStatus(
       t('tools:jsonToPdf.status.workerError', { message: errorMessage }),
       'error'
     );
   }
+  finishConversion();
 };
 
 if (backToToolsBtn) {

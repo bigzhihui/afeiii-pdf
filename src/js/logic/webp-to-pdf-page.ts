@@ -160,57 +160,13 @@ function updateUI() {
   }
 }
 
-function sanitizeImageAsJpeg(imageBytes: Uint8Array | ArrayBuffer) {
-  return new Promise((resolve, reject) => {
-    const blob = new Blob([
-      imageBytes instanceof Uint8Array
-        ? new Uint8Array(imageBytes)
-        : imageBytes,
-    ]);
-    const imageUrl = URL.createObjectURL(blob);
-    const img = new Image();
-
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-
-      canvas.toBlob(
-        async (jpegBlob) => {
-          if (!jpegBlob) {
-            return reject(new Error('Canvas toBlob conversion failed.'));
-          }
-          const arrayBuffer = await jpegBlob.arrayBuffer();
-          resolve(new Uint8Array(arrayBuffer));
-        },
-        'image/jpeg',
-        0.9
-      );
-      URL.revokeObjectURL(imageUrl);
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(imageUrl);
-      reject(
-        new Error(
-          'The provided file could not be loaded as an image. It may be corrupted.'
-        )
-      );
-    };
-
-    img.src = imageUrl;
-  });
-}
-
 async function convertToPdf() {
   if (files.length === 0) {
-    showAlert('No Files', 'Please select at least one JPG file.');
+    showAlert('No Files', 'Please select at least one WebP file.');
     return;
   }
 
-  showLoader('Creating PDF from JPGs...');
+  showLoader('Creating PDF from WebP images...');
 
   try {
     const pdfDoc = await PDFLibDocument.create();
@@ -220,19 +176,15 @@ async function convertToPdf() {
       const originalBytes = await readFileAsArrayBuffer(file);
       const compressed = await compressImageBytes(
         new Uint8Array(originalBytes as ArrayBuffer),
-        quality
+        quality,
+        'webp'
       );
       let embeddedImage;
 
       if (compressed.type === 'jpeg') {
         embeddedImage = await pdfDoc.embedJpg(compressed.bytes);
       } else {
-        try {
-          embeddedImage = await pdfDoc.embedPng(compressed.bytes);
-        } catch {
-          const fallback = await sanitizeImageAsJpeg(originalBytes);
-          embeddedImage = await pdfDoc.embedJpg(fallback as Uint8Array);
-        }
+        embeddedImage = await pdfDoc.embedPng(compressed.bytes);
       }
 
       const page = pdfDoc.addPage([embeddedImage.width, embeddedImage.height]);

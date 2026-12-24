@@ -33,26 +33,16 @@ function convertJSONsToPDFInWorker(fileBuffers, fileNames) {
       let pdf;
       try {
         pdf = coherentpdf.fromJSONMemory(uint8Array);
-      } catch (error) {
-        const errorMsg =
-          error && error.message ? error.message : 'Unknown error';
-        throw new Error(
-          `Failed to convert "${fileName}" to PDF. ` +
-            `The JSON file must be in the format produced by cpdf's outputJSONMemory. ` +
-            `Error: ${errorMsg}`
-        );
+        const bytes = coherentpdf.toMemory(pdf, false, false);
+        const pdfBuffer = new Uint8Array(bytes).buffer;
+        pdfFiles.push({ name: fileName, data: pdfBuffer });
+        transferBuffers.push(pdfBuffer);
+      } catch {
+        self.postMessage({ status: 'invalid', index: i });
+        return;
+      } finally {
+        if (pdf !== undefined) coherentpdf.deletePdf(pdf);
       }
-
-      const pdfData = coherentpdf.toMemory(pdf, false, false);
-
-      const pdfBuffer = pdfData.buffer.slice(0);
-      pdfFiles.push({
-        name: fileName,
-        data: pdfBuffer,
-      });
-      transferBuffers.push(pdfBuffer);
-
-      coherentpdf.deletePdf(pdf);
     }
 
     self.postMessage(
@@ -86,6 +76,21 @@ self.onmessage = async function (e) {
     return;
   }
 
+  // Check the export header before loading the engine. CPDF streams can
+  // contain binary data, so never reserialize the full document as text.
+  const index = e.data.fileBuffers.findIndex((buffer) => {
+    const header = new TextDecoder().decode(
+      new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 4096))
+    );
+    return (
+      !/^\s*\[\s*\[\s*-1\s*,\s*\{/.test(header) ||
+      !header.includes('"/CPDFJSONformatversion"')
+    );
+  });
+  if (index !== -1) {
+    self.postMessage({ status: 'invalid', index });
+    return;
+  }
   try {
     await loadCpdf(cpdfUrl);
   } catch (error) {

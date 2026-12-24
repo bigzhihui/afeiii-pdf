@@ -260,7 +260,7 @@
     "invalidFileMessage": "Ladda upp en giltig PDF-fil.",
     "loadingPdf": "Läser in PDF...",
     "protectedPdfTitle": "Skyddad PDF",
-    "protectedPdfMessage": "Den här PDF-filen är lösenordsskyddad. Använd först verktyget Dekryptera eller Ändra behörigheter.",
+    "protectedPdfMessage": "PDF-filen är skyddad. Be ägaren om ett okrypterat original som du får redigera.",
     "loadErrorMessage": "Det gick inte att läsa in PDF-filen. Filen kan vara ogiltig, skadad eller lösenordsskyddad.",
     "fileMeta": "{{size}} • {{count}} sidor",
     "ruleTitle": "Etikettregel {{number}}",

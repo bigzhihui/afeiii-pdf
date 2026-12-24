@@ -158,7 +158,7 @@ async function handleFiles(files: FileList) {
         translate('tools:addPageLabels.protectedPdfTitle', 'Protected PDF'),
         translate(
           'tools:addPageLabels.protectedPdfMessage',
-          'This PDF is password-protected. Please use the Decrypt or Change Permissions tool first.'
+          'This PDF is protected. Ask the owner for an unencrypted original you may edit.'
         )
       );
       resetState();

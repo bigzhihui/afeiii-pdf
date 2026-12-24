@@ -151,7 +151,7 @@
         <div id="tool-options" class="hidden mt-6 space-y-4">
           <div class="p-4 bg-gray-900 rounded-lg border border-gray-700">
             <h2 class="text-sm font-semibold text-white mb-3">
-              Sanitization Optionst:
+              Sanitization options
             </h2>
             <div class="space-y-2">
               <label class="flex items-center gap-2 cursor-pointer">
@@ -255,8 +255,8 @@
                 class="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0"
               ></i>
               <p class="text-xs text-gray-300">
-                Sanitization removes sensitive content permanently. Some options
-                may affect PDF rendering.
+                Keep the original. Sanitizing does not redact visible text.
+                Check the saved copy before sharing.
               </p>
             </div>
           </div>
@@ -439,10 +439,9 @@
             <i data-lucide="plus" class="faq-d-icon"></i>
           </summary>
           <p class="faq-d-a">
-            The page content itself is untouched, but some interactive parts
-            become static. Form fields turn into plain text, hyperlinks stop
-            being clickable, and comments, highlights, and sticky notes
-            disappear, so check the result before sending it.
+            Flatten Forms can leave answers visible as page text. Remove
+            Annotations can discard highlights and notes. To keep clickable
+            links, clear Remove Links. Check each destination in the saved copy.
           </p>
         </details>
         <details class="faq-d">

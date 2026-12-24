@@ -18,6 +18,7 @@ const pageState: AlternateMergeState = {
 function resetState() {
   pageState.files = [];
   pageState.pdfBytes.clear();
+  pageState.pdfDocs.forEach((pdf) => pdf.destroy());
   pageState.pdfDocs.clear();
 
   const fileDisplayArea = document.getElementById('file-display-area');
@@ -63,10 +64,20 @@ async function updateUI() {
     fileDisplayArea.appendChild(summaryDiv);
     createIcons({ icons });
 
+    toolOptions?.classList.add('hidden');
+    pageState.pdfBytes.clear();
+    pageState.pdfDocs.forEach((pdf) => pdf.destroy());
+    pageState.pdfDocs.clear();
     // Load PDFs and populate list
     hideLoader();
     pageState.files = await batchDecryptIfNeeded(pageState.files);
     showLoader('Loading PDF files...');
+    if (!pageState.files.length) {
+      hideLoader();
+      resetState();
+      return;
+    }
+    infoSpan.textContent = pageState.files.length + ' PDF file(s) selected';
     fileList.innerHTML = '';
 
     try {
@@ -107,7 +118,13 @@ async function updateUI() {
         fileList.appendChild(li);
       }
 
+      Sortable.get(fileList)?.destroy();
       Sortable.create(fileList, {
+        onEnd: ({ oldIndex, newIndex }) => {
+          if (oldIndex === undefined || newIndex === undefined) return;
+          const [moved] = pageState.files.splice(oldIndex, 1);
+          pageState.files.splice(newIndex, 0, moved);
+        },
         handle: '.drag-handle',
         animation: 150,
       });
@@ -212,7 +229,7 @@ function handleFileSelect(files: FileList | null) {
       );
     });
     if (pdfFiles.length > 0) {
-      pageState.files = pdfFiles;
+      pageState.files.push(...pdfFiles);
       updateUI();
     }
   }

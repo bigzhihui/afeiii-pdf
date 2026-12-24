@@ -260,7 +260,7 @@
     "invalidFileMessage": "Veuillez téléverser un fichier PDF valide.",
     "loadingPdf": "Chargement du PDF...",
     "protectedPdfTitle": "PDF protégé",
-    "protectedPdfMessage": "Ce PDF est protégé par mot de passe. Veuillez d'abord utiliser l'outil Déchiffrer ou Modifier les autorisations.",
+    "protectedPdfMessage": "Ce PDF est protégé. Demandez au propriétaire un original non chiffré que vous pouvez modifier avec son accord.",
     "loadErrorMessage": "Impossible de charger le fichier PDF. Le fichier est peut-être invalide, corrompu ou protégé par mot de passe.",
     "fileMeta": "{{size}} • {{count}} pages",
     "ruleTitle": "Règle d'étiquetage {{number}}",

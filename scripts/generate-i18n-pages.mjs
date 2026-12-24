@@ -1,5 +1,6 @@
 import { isIndexable } from './index-policy.mjs';
 import { languageNames } from '../src/js/i18n/language-names.js';
+import { englishHelp } from './en-tool-help.mjs';
 import { chineseHelp } from './zh-tool-help.mjs';
 import {
   hasLocalizedRoute,
@@ -29,6 +30,31 @@ const languages = fs.readdirSync(LOCALES_DIR).filter((file) => {
 });
 
 function localizeAfeiiiPage(document, page, lang) {
+  // These full-height editors have no standard footer.
+  if (page === 'pdf-workflow' || page === 'pdf-multi-tool') {
+    const bar = document.querySelector('[data-simple-nav]');
+    const switcher = bar?.querySelector('#simple-mode-language-switcher');
+    if (switcher && !bar.querySelector('[data-editor-links]')) {
+      const zh = lang === 'zh';
+      const links = document.createElement('div');
+      links.dataset.editorLinks = '';
+      links.className =
+        'flex flex-wrap justify-center gap-x-3 text-xs text-indigo-300';
+      for (const [label, href] of [
+        [zh ? '隐私' : 'Privacy', zh ? '/zh/privacy' : '/privacy'],
+        [zh ? '联系' : 'Contact', zh ? '/zh/contact' : '/contact'],
+        [zh ? '源码' : 'Source', 'https://github.com/bigzhihui/afeiii-pdf'],
+      ]) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = label;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        links.append(link);
+      }
+      switcher.before(links);
+    }
+  }
   if (!AFEIII_PAGES.has(page)) return;
   const contentLang = lang === 'zh' ? 'zh' : 'en';
   const sections = [...document.querySelectorAll('[data-afeiii-lang]')];
@@ -206,12 +232,17 @@ function stepHeadings(document) {
 
 // Keep editorial text in the static page, not in the runtime locale bundle.
 // Remove the generic fallback keys so browser startup cannot overwrite it.
-function applyChineseHelp(document, slug, tools) {
-  const { steps, faq } = chineseHelp[slug];
+function applyToolHelp(document, slug, { steps, faq }, tools) {
   const headings = stepHeadings(document);
   const items = [...document.querySelectorAll('.faq-list details')];
-  if (headings.length !== steps.length || items.length !== faq.length) {
-    throw new Error(`Chinese instructions or FAQ no longer match ${slug}`);
+  if (faq && !tools && items.length > faq.length) {
+    for (const extra of items.splice(faq.length)) extra.remove();
+  }
+  if (
+    headings.length !== steps.length ||
+    (faq && items.length !== faq.length)
+  ) {
+    throw new Error(`Instructions or FAQ no longer match ${slug}`);
   }
   function setText(node, value) {
     node.removeAttribute('data-i18n');
@@ -221,6 +252,7 @@ function applyChineseHelp(document, slug, tools) {
     setText(heading, steps[i][0]);
     setText(heading.parentElement.querySelector('p'), steps[i][1]);
   });
+  if (!faq) return;
   items.forEach((item, i) => {
     const [question, answer, target] = faq[i];
     const summary = item.querySelector('summary');
@@ -243,6 +275,7 @@ function applyChineseHelp(document, slug, tools) {
     }
     paragraph.append(' ', link);
   });
+  if (!tools) return;
   const related = document.querySelector(
     '[data-i18n="relatedTools.title"]'
   ).parentElement;
@@ -257,6 +290,92 @@ function applyChineseHelp(document, slug, tools) {
     setText(link.querySelector('h3'), entry.name);
     setText(link.querySelector('p'), entry.subtitle);
   }
+}
+
+function insertFieldTest(document, slug, example) {
+  document.querySelector('[data-field-test]')?.remove();
+  for (const meta of document.querySelectorAll(
+    'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"], meta[property="twitter:description"]'
+  ))
+    meta.content = example.description;
+  const how = document.querySelector('[data-i18n="howItWorks.title"]');
+  const files = [example.sample, example.output];
+  if (example.extra) files.push(example.extra);
+  if (example.graphic) files.push(example.graphic);
+  if (slug === 'extract-tables') files.push('review.pdf');
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+  const section = element(
+    'section',
+    'max-w-4xl mx-auto px-4 mb-8 text-gray-300 leading-relaxed'
+  );
+  section.setAttribute('data-field-test', '');
+  const downloads = element('div', 'flex flex-wrap gap-4 mb-4');
+  const labels = [
+    'Sample',
+    'Result',
+    slug === 'extract-tables'
+      ? 'No-table sample'
+      : example.extraLabel || 'Comparison',
+    'Image sample',
+  ];
+  files.forEach((file, i) => {
+    const link = element(
+      'a',
+      'text-indigo-300 underline',
+      `${labels[i]} (${file})`
+    );
+    link.setAttribute('href', '/field-tests/' + file);
+    link.setAttribute('download', '');
+    downloads.append(link);
+  });
+  const figure = element('figure', 'mb-4');
+  const image = element('img', 'max-w-full h-auto rounded-lg mb-2');
+  image.setAttribute('loading', 'lazy');
+  image.src = '/field-tests/' + slug + '.png';
+  image.width = example.width;
+  image.height = example.height;
+  image.alt = example.caption;
+  figure.append(image, element('figcaption', 'text-sm', example.caption));
+  section.append(
+    element('h2', 'text-xl font-bold text-white mb-4', example.heading),
+    element(
+      'p',
+      'mb-4',
+      'Download the fictional example and our browser result.'
+    ),
+    downloads,
+    figure,
+    element('p', 'mb-4', example.result),
+    element('h3', 'font-semibold text-white mb-2', example.error),
+    element('p', '', example.solution)
+  );
+  how.parentElement.after(section);
+}
+
+function setEnglishRelated(document, targets) {
+  const grid = document.querySelector(
+    '[data-i18n="relatedTools.title"]'
+  ).nextElementSibling;
+  grid.className = 'flex flex-wrap gap-4';
+  grid.replaceChildren(
+    ...targets.map((target) => {
+      const link = document.createElement('a');
+      link.href = '/' + target;
+      link.className = 'text-indigo-300 underline';
+      link.textContent = resolveToolName(
+        translationKeyForFile(target),
+        ENGLISH_TOOLS
+      );
+      if (!link.textContent)
+        throw new Error('Missing related tool name for ' + target);
+      return link;
+    })
+  );
 }
 
 function localizeHelpStructuredData(document, entry) {
@@ -295,7 +414,7 @@ function localizeHelpStructuredData(document, entry) {
 
 function applyHomepageMetadata(document, common) {
   if (!document.getElementById('tools-header')) return;
-  const title = `${BRAND_NAME} - ${common.simpleMode.title}`;
+  const title = `${BRAND_NAME} - ${common.afeiiiIntro?.pageTitle || common.simpleMode.title}`;
   const description =
     common.afeiiiIntro?.tasks || ENGLISH_COMMON.afeiiiIntro.tasks;
   document.title = title;
@@ -506,7 +625,8 @@ export function processFileForLanguage(
 
   const useChineseHelp =
     lang === 'zh' && isTranslated && Object.hasOwn(chineseHelp, filenameNoExt);
-  if (useChineseHelp) applyChineseHelp(document, filenameNoExt, tools);
+  if (useChineseHelp)
+    applyToolHelp(document, filenameNoExt, chineseHelp[filenameNoExt], tools);
   const gaps =
     isTranslated && translationKey && tools[translationKey]
       ? helpGaps(document, translations[lang])
@@ -674,6 +794,42 @@ export function updateEnglishFile(filePath, originalContent, translatedLangs) {
   injectOrganizationLd(document);
 
   const enTranslationKey = translationKeyForFile(filenameNoExt);
+  if (Object.hasOwn(englishHelp, filenameNoExt)) {
+    applyToolHelp(document, filenameNoExt, englishHelp[filenameNoExt]);
+    const {
+      example,
+      description,
+      related = example?.related,
+    } = englishHelp[filenameNoExt];
+    if (example)
+      insertFieldTest(document, filenameNoExt, { description, ...example });
+    if (related) setEnglishRelated(document, related);
+    if (description) {
+      for (const meta of document.querySelectorAll(
+        'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"], meta[property="twitter:description"]'
+      ))
+        meta.content = description;
+    }
+    // The raw HTML fixture and the enhanced Pages build share this path.
+    if (
+      ![
+        ...document.querySelectorAll('script[type="application/ld+json"]'),
+      ].some((script) => JSON.parse(script.textContent)['@type'] === 'FAQPage')
+    ) {
+      const schema = document.createElement('script');
+      schema.type = 'application/ld+json';
+      schema.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+      });
+      document.head.append(schema);
+    }
+    const entry = ENGLISH_TOOLS[enTranslationKey];
+    localizeHelpStructuredData(
+      document,
+      description ? { ...entry, subtitle: description } : entry
+    );
+  }
   const enToolName = resolveToolName(enTranslationKey, ENGLISH_TOOLS);
   if (enToolName) {
     injectToolBreadcrumb(document, 'en', enToolName, canonicalUrl);

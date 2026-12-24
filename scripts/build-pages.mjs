@@ -11,6 +11,17 @@ const defaults = JSON.parse(
   )
 );
 const env = { ...defaults, ...process.env };
+// Existing hosting overrides must not re-enable retired tools.
+env.DISABLE_TOOLS = [
+  ...new Set(
+    [defaults.DISABLE_TOOLS, env.DISABLE_TOOLS].flatMap((list) =>
+      list
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean)
+    )
+  ),
+].join(',');
 const cwd = fileURLToPath(new URL('../', import.meta.url));
 const npmCli = process.env.npm_execpath;
 if (!npmCli)
@@ -20,6 +31,7 @@ for (const [command, args] of [
   [process.execPath, [npmCli, 'run', 'build']],
   [process.execPath, ['scripts/cloudflare-pages.mjs']],
   [process.execPath, ['scripts/seo-audit.mjs']],
+  [process.execPath, ['--test', 'tests/pages-output.mjs']],
 ]) {
   const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
   if (result.error) throw result.error;

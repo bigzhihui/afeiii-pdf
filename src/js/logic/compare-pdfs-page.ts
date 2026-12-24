@@ -714,36 +714,36 @@ async function handleFileInput(
       return;
     }
 
-    const displayDiv = document.getElementById(displayId);
-    if (displayDiv) {
-      displayDiv.innerHTML = '';
-
-      const icon = document.createElement('i');
-      icon.setAttribute('data-lucide', 'check-circle');
-      icon.className = 'w-10 h-10 mb-3 text-green-500';
-
-      const p = document.createElement('p');
-      p.className = 'text-sm text-gray-300 truncate';
-      p.textContent = file.name;
-
-      if (docKey === 'pdfDoc1') documentNames.left = file.name;
-      if (docKey === 'pdfDoc2') documentNames.right = file.name;
-
-      const panelLabel1 = getElement<HTMLElement>('compare-panel-label-1');
-      const panelLabel2 = getElement<HTMLElement>('compare-panel-label-2');
-      if (docKey === 'pdfDoc1' && panelLabel1)
-        panelLabel1.textContent = file.name;
-      if (docKey === 'pdfDoc2' && panelLabel2)
-        panelLabel2.textContent = file.name;
-
-      displayDiv.append(icon, p);
-      createIcons({ icons });
-    }
-
     try {
       hideLoader();
       const result = await loadPdfWithPasswordPrompt(file);
       if (!result) return;
+      const displayDiv = document.getElementById(displayId);
+      if (displayDiv) {
+        displayDiv.innerHTML = '';
+
+        const icon = document.createElement('i');
+        icon.setAttribute('data-lucide', 'check-circle');
+        icon.className = 'w-10 h-10 mb-3 text-green-500';
+
+        const p = document.createElement('p');
+        p.className = 'text-sm text-gray-300 truncate';
+        p.textContent = file.name;
+
+        if (docKey === 'pdfDoc1') documentNames.left = file.name;
+        if (docKey === 'pdfDoc2') documentNames.right = file.name;
+
+        const panelLabel1 = getElement<HTMLElement>('compare-panel-label-1');
+        const panelLabel2 = getElement<HTMLElement>('compare-panel-label-2');
+        if (docKey === 'pdfDoc1' && panelLabel1)
+          panelLabel1.textContent = file.name;
+        if (docKey === 'pdfDoc2' && panelLabel2)
+          panelLabel2.textContent = file.name;
+
+        displayDiv.append(icon, p);
+        createIcons({ icons });
+      }
+
       showLoader(`Loading ${result.file.name}...`);
       pageState[docKey] = result.pdf;
       caches.pageModelCache.clear();

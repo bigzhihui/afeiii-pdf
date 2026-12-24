@@ -1,12 +1,13 @@
+import { printFrame } from '../utils/print-layout.js';
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
 import {
   downloadFile,
   hexToRgb,
   formatBytes,
-  parsePageRanges,
+  selectedPages,
 } from '../utils/helpers.js';
-import { rgb, StandardFonts } from 'pdf-lib';
+import { degrees, rgb, StandardFonts } from 'pdf-lib';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
 import { HeaderFooterState } from '@/types';
 import { loadPdfDocument } from '../utils/load-pdf-document.js';
@@ -128,17 +129,15 @@ async function addHeaderFooter() {
   }
   showLoader('Adding header & footer...');
   try {
-    const helveticaFont = await pageState.pdfDoc.embedFont(
-      StandardFonts.Helvetica
-    );
-    const allPages = pageState.pdfDoc.getPages();
+    const doc = await loadPdfDocument(await pageState.pdfDoc.save());
+    const helveticaFont = await doc.embedFont(StandardFonts.Helvetica);
+    const allPages = doc.getPages();
     const totalPages = allPages.length;
     const margin = 40;
-    const fontSize =
-      parseInt(
-        (document.getElementById('font-size') as HTMLInputElement)?.value ||
-          '10'
-      ) || 10;
+    const sizeInput = document.getElementById('font-size') as HTMLInputElement;
+    if (!sizeInput.value || !sizeInput.checkValidity())
+      throw new Error('Enter a font size from 6 to 24 points.');
+    const fontSize = sizeInput.valueAsNumber;
     const colorHex =
       (document.getElementById('font-color') as HTMLInputElement)?.value ||
       '#000000';
@@ -165,7 +164,11 @@ async function addHeaderFooter() {
         (document.getElementById('footer-right') as HTMLInputElement)?.value ||
         '',
     };
-    const indicesToProcess = parsePageRanges(pageRangeInput, totalPages);
+    if (!Object.values(texts).some((text) => text.trim()))
+      throw new Error('Enter a header or footer first.');
+    const indicesToProcess = pageRangeInput.trim()
+      ? selectedPages(pageRangeInput, totalPages).map((n) => n - 1)
+      : allPages.map((_, i) => i);
     if (indicesToProcess.length === 0)
       throw new Error('Invalid page range specified.');
     const drawOptions = {
@@ -176,70 +179,48 @@ async function addHeaderFooter() {
 
     for (const pageIndex of indicesToProcess) {
       const page = allPages[pageIndex];
-      const { width, height } = page.getSize();
+      const { width, height, point, angle } = printFrame(page);
       const pageNumber = pageIndex + 1;
       const processText = (text: string) =>
         text
           .replace(/{page}/g, String(pageNumber))
           .replace(/{total}/g, String(totalPages));
-      const processed = {
-        headerLeft: processText(texts.headerLeft),
-        headerCenter: processText(texts.headerCenter),
-        headerRight: processText(texts.headerRight),
-        footerLeft: processText(texts.footerLeft),
-        footerCenter: processText(texts.footerCenter),
-        footerRight: processText(texts.footerRight),
-      };
-      if (processed.headerLeft)
-        page.drawText(processed.headerLeft, {
-          ...drawOptions,
-          x: margin,
-          y: height - margin,
+      function row(values: string[], y: number) {
+        let end = 0;
+        values.forEach((raw, index) => {
+          const text = processText(raw);
+          if (!text.trim()) return;
+          const length = helveticaFont.widthOfTextAtSize(text, fontSize);
+          const x = [margin, (width - length) / 2, width - margin - length][
+            index
+          ];
+          if (
+            x < end ||
+            x + length > width ||
+            height < margin * 2 + fontSize ||
+            y + fontSize > height
+          ) {
+            throw new Error(
+              'Text does not fit on page ' +
+                pageNumber +
+                '. Shorten it or reduce the font size.'
+            );
+          }
+          page.drawText(text, {
+            ...drawOptions,
+            ...point(x, y),
+            rotate: degrees(angle),
+          });
+          end = x + 4;
         });
-      if (processed.headerCenter)
-        page.drawText(processed.headerCenter, {
-          ...drawOptions,
-          x:
-            width / 2 -
-            helveticaFont.widthOfTextAtSize(processed.headerCenter, fontSize) /
-              2,
-          y: height - margin,
-        });
-      if (processed.headerRight)
-        page.drawText(processed.headerRight, {
-          ...drawOptions,
-          x:
-            width -
-            margin -
-            helveticaFont.widthOfTextAtSize(processed.headerRight, fontSize),
-          y: height - margin,
-        });
-      if (processed.footerLeft)
-        page.drawText(processed.footerLeft, {
-          ...drawOptions,
-          x: margin,
-          y: margin,
-        });
-      if (processed.footerCenter)
-        page.drawText(processed.footerCenter, {
-          ...drawOptions,
-          x:
-            width / 2 -
-            helveticaFont.widthOfTextAtSize(processed.footerCenter, fontSize) /
-              2,
-          y: margin,
-        });
-      if (processed.footerRight)
-        page.drawText(processed.footerRight, {
-          ...drawOptions,
-          x:
-            width -
-            margin -
-            helveticaFont.widthOfTextAtSize(processed.footerRight, fontSize),
-          y: margin,
-        });
+      }
+      row(
+        [texts.headerLeft, texts.headerCenter, texts.headerRight],
+        height - margin
+      );
+      row([texts.footerLeft, texts.footerCenter, texts.footerRight], margin);
     }
-    const newPdfBytes = await pageState.pdfDoc.save();
+    const newPdfBytes = await doc.save();
     downloadFile(
       new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }),
       pageState.file?.name || 'document.pdf'

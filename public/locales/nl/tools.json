@@ -260,7 +260,7 @@
     "invalidFileMessage": "Upload een geldig PDF-bestand.",
     "loadingPdf": "PDF laden...",
     "protectedPdfTitle": "Beveiligde PDF",
-    "protectedPdfMessage": "Deze PDF is met een wachtwoord beveiligd. Gebruik eerst de tool Ontgrendelen of Machtigingen wijzigen.",
+    "protectedPdfMessage": "Deze pdf is beveiligd. Vraag de eigenaar om een onversleuteld origineel dat u mag bewerken.",
     "loadErrorMessage": "Het PDF-bestand kon niet worden geladen. Het bestand is mogelijk ongeldig, beschadigd of met een wachtwoord beveiligd.",
     "fileMeta": "{{size}} • {{count}} pagina's",
     "ruleTitle": "Labelregel {{number}}",

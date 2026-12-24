@@ -125,7 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const imgEl = document.createElement('img');
       imgEl.src = url;
-      imgEl.className = 'w-full h-32 object-cover';
+      imgEl.alt = img.name;
+      imgEl.className = 'w-full h-32 object-contain';
 
       const info = document.createElement('div');
       info.className = 'p-2 flex justify-between items-center';
@@ -135,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       name.textContent = img.name;
 
       const downloadBtn = document.createElement('button');
+      downloadBtn.setAttribute('aria-label', 'Download ' + img.name);
       downloadBtn.className = 'text-indigo-400 hover:text-indigo-300';
       downloadBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i>';
       downloadBtn.onclick = () => {

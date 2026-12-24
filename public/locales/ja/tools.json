@@ -260,7 +260,7 @@
     "invalidFileMessage": "有効なPDFファイルをアップロードしてください。",
     "loadingPdf": "PDFを読み込んでいます...",
     "protectedPdfTitle": "保護されたPDF",
-    "protectedPdfMessage": "このPDFはパスワードで保護されています。まず、復号化または権限変更ツールを使用してください。",
+    "protectedPdfMessage": "この PDF は保護されています。所有者に編集許可を得た暗号化されていない原本を依頼してください。",
     "loadErrorMessage": "PDFファイルの読み込みに失敗しました。ファイルが無効であるか、破損しているか、パスワードで保護されている可能性があります。",
     "fileMeta": "{{size}} • {{count}} ページ",
     "ruleTitle": "ラベルルール{{number}}",

@@ -1,6 +1,6 @@
 import { showAlert } from '../ui.js';
 import { downloadFile, formatBytes } from '../utils/helpers.js';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { removeMetadataFromDoc, saveCleanCopy } from '../utils/sanitize.js';
 import { icons, createIcons } from 'lucide';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
 import { loadPdfDocument } from '../utils/load-pdf-document.js';
@@ -12,54 +12,6 @@ interface PageState {
 const pageState: PageState = {
   file: null,
 };
-
-function removeMetadataFromDoc(pdfDoc: PDFDocument) {
-  // @ts-expect-error getInfoDict is private but accessible at runtime
-  const infoDict = pdfDoc.getInfoDict();
-  const allKeys = infoDict.keys();
-  allKeys.forEach((key: { asString: () => string }) => {
-    infoDict.delete(key);
-  });
-
-  pdfDoc.setTitle('');
-  pdfDoc.setAuthor('');
-  pdfDoc.setSubject('');
-  pdfDoc.setKeywords([]);
-  pdfDoc.setCreator('');
-  pdfDoc.setProducer('');
-
-  try {
-    // @ts-expect-error catalog.dict is private but accessible at runtime
-    const catalogDict = pdfDoc.catalog.dict;
-    if (catalogDict.has(PDFName.of('Metadata'))) {
-      catalogDict.delete(PDFName.of('Metadata'));
-    }
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.warn('Could not remove XMP metadata:', msg);
-  }
-
-  try {
-    const context = pdfDoc.context;
-    if (context.trailerInfo) {
-      delete context.trailerInfo.ID;
-    }
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.warn('Could not remove document IDs:', msg);
-  }
-
-  try {
-    // @ts-expect-error catalog.dict is private but accessible at runtime
-    const catalogDict = pdfDoc.catalog.dict;
-    if (catalogDict.has(PDFName.of('PieceInfo'))) {
-      catalogDict.delete(PDFName.of('PieceInfo'));
-    }
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.warn('Could not remove PieceInfo:', msg);
-  }
-}
 
 function resetState() {
   pageState.file = null;
@@ -139,7 +91,7 @@ async function removeMetadata() {
   const loaderModal = document.getElementById('loader-modal');
   const loaderText = document.getElementById('loader-text');
   if (loaderModal) loaderModal.classList.remove('hidden');
-  if (loaderText) loaderText.textContent = 'Removing all metadata...';
+  if (loaderText) loaderText.textContent = 'Removing document metadata...';
 
   try {
     if (loaderModal) loaderModal.classList.add('hidden');
@@ -149,13 +101,13 @@ async function removeMetadata() {
       return;
     }
     if (loaderModal) loaderModal.classList.remove('hidden');
-    if (loaderText) loaderText.textContent = 'Removing all metadata...';
+    if (loaderText) loaderText.textContent = 'Removing document metadata...';
     result.pdf.destroy();
     const pdfDoc = await loadPdfDocument(result.bytes);
 
     removeMetadataFromDoc(pdfDoc);
 
-    const newPdfBytes = await pdfDoc.save();
+    const newPdfBytes = await saveCleanCopy(pdfDoc);
     downloadFile(
       new Blob([newPdfBytes as BlobPart], { type: 'application/pdf' }),
       pageState.file?.name || 'document.pdf'

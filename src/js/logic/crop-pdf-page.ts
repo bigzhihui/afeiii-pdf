@@ -138,6 +138,8 @@ function updateFileDisplay() {
   createIcons({ icons });
 }
 
+let cropEdited = false;
+
 function saveCurrentCrop() {
   if (cropperState.cropper) {
     const currentCrop = cropperState.cropper.getData(true);
@@ -190,22 +192,27 @@ async function displayPageAsImage(num: number) {
         responsive: true,
         rotatable: false,
         zoomable: false,
+        cropend() {
+          cropEdited = true;
+        },
+        ready() {
+          cropEdited = false;
+          const savedCrop = cropperState.pageCrops[num];
+          if (savedCrop) {
+            const imageData = cropperState.cropper.getImageData();
+            cropperState.cropper.setData({
+              x: savedCrop.x * imageData.naturalWidth,
+              y: savedCrop.y * imageData.naturalHeight,
+              width: savedCrop.width * imageData.naturalWidth,
+              height: savedCrop.height * imageData.naturalHeight,
+            });
+          }
+
+          updatePageInfo();
+          enableControls();
+          hideLoader();
+        },
       });
-
-      const savedCrop = cropperState.pageCrops[num];
-      if (savedCrop) {
-        const imageData = cropperState.cropper.getImageData();
-        cropperState.cropper.setData({
-          x: savedCrop.x * imageData.naturalWidth,
-          y: savedCrop.y * imageData.naturalHeight,
-          width: savedCrop.width * imageData.naturalWidth,
-          height: savedCrop.height * imageData.naturalHeight,
-        });
-      }
-
-      updatePageInfo();
-      enableControls();
-      hideLoader();
     };
   } catch (error) {
     console.error('Error rendering page:', error);
@@ -215,7 +222,7 @@ async function displayPageAsImage(num: number) {
 }
 
 async function changePage(offset: number) {
-  saveCurrentCrop();
+  if (cropEdited) saveCurrentCrop();
   const newPageNum = cropperState.currentPageNum + offset;
   if (newPageNum > 0 && newPageNum <= cropperState.pdfDoc.numPages) {
     cropperState.currentPageNum = newPageNum;
@@ -242,8 +249,6 @@ function enableControls() {
 }
 
 async function performCrop() {
-  saveCurrentCrop();
-
   const isDestructive = (
     document.getElementById('destructive-crop-toggle') as HTMLInputElement
   )?.checked;
@@ -251,6 +256,9 @@ async function performCrop() {
     document.getElementById('apply-to-all-toggle') as HTMLInputElement
   )?.checked;
 
+  // A download confirms the default box only if there are no explicit edits.
+  if (cropEdited || isApplyToAll || !Object.keys(cropperState.pageCrops).length)
+    saveCurrentCrop();
   let finalCropData: Record<number, CropPercentages> = {};
 
   if (isApplyToAll) {
@@ -389,21 +397,17 @@ async function performFlatteningCrop(
         finalHeight
       );
 
-      const pngBytes = await new Promise<ArrayBuffer>((res) =>
-        finalCanvas.toBlob(
-          (blob) => blob?.arrayBuffer().then(res),
-          'image/jpeg',
-          0.9
-        )
+      const jpeg = await new Promise<Blob | null>((resolve) =>
+        finalCanvas.toBlob(resolve, 'image/jpeg', 0.9)
       );
-      const embeddedImage = await newPdfDoc.embedPng(pngBytes);
-      const newPage = newPdfDoc.addPage([finalWidth, finalHeight]);
-      newPage.drawImage(embeddedImage, {
-        x: 0,
-        y: 0,
-        width: finalWidth,
-        height: finalHeight,
-      });
+      if (!jpeg) throw new Error('Could not render the selected crop');
+      const embeddedImage = await newPdfDoc.embedJpg(await jpeg.arrayBuffer());
+      // Keep the PDF size in points, independent of raster resolution.
+      const size = page.getViewport({ scale: 1 });
+      const width = size.width * crop.width;
+      const height = size.height * crop.height;
+      const newPage = newPdfDoc.addPage([width, height]);
+      newPage.drawImage(embeddedImage, { x: 0, y: 0, width, height });
     } else {
       const [copiedPage] = await newPdfDoc.copyPages(sourcePdfDocForCopying, [
         i,

@@ -120,9 +120,7 @@ async function convert() {
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const blob = await renderPage(page, quality);
-        if (blob) {
-          zip.file(`page_${i}.webp`, blob);
-        }
+        zip.file(`page_${i}.webp`, blob);
       }
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -139,16 +137,18 @@ async function convert() {
     );
   } catch (e) {
     console.error(e);
-    showAlert(t('common.error'), t('tools:pdfToWebp.alert.conversionError'));
+    showAlert(
+      t('common.error'),
+      e instanceof Error && e.message.startsWith('WebP encoding')
+        ? e.message
+        : t('tools:pdfToWebp.alert.conversionError')
+    );
   } finally {
     hideLoader();
   }
 }
 
-async function renderPage(
-  page: PDFPageProxy,
-  quality: number
-): Promise<Blob | null> {
+async function renderPage(page: PDFPageProxy, quality: number): Promise<Blob> {
   const viewport = page.getViewport({ scale: 2.0 });
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -164,6 +164,11 @@ async function renderPage(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/webp', quality)
   );
+  if (blob?.type !== 'image/webp') {
+    throw new Error(
+      'WebP encoding failed. Try another browser or export to PNG.'
+    );
+  }
   return blob;
 }
 

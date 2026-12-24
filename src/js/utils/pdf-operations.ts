@@ -1,4 +1,5 @@
 import { PDFDocument, degrees, rgb, StandardFonts, PageSizes } from 'pdf-lib';
+import { printFrame } from './print-layout.js';
 import { loadPdfDocument } from './load-pdf-document.js';
 
 export async function mergePdfs(
@@ -77,6 +78,14 @@ export async function rotatePdfPages(
   rotations: number[]
 ): Promise<Uint8Array> {
   const srcDoc = await loadPdfDocument(pdfBytes);
+  // Keep document-level objects (including the form field tree) for quarter turns.
+  if (rotations.every((angle) => angle % 90 === 0)) {
+    srcDoc.getPages().forEach((page, index) => {
+      const angle = page.getRotation().angle + (rotations[index] ?? 0);
+      page.setRotation(degrees(((angle % 360) + 360) % 360));
+    });
+    return new Uint8Array(await srcDoc.save());
+  }
   const newPdfDoc = await PDFDocument.create();
   const pageCount = srcDoc.getPageCount();
 
@@ -442,14 +451,7 @@ export async function addPageNumbers(
 
   for (let i = 0; i < totalPages; i++) {
     const page = pages[i];
-    const mediaBox = page.getMediaBox();
-    const cropBox = page.getCropBox();
-    const bounds = cropBox || mediaBox;
-    const width = bounds.width;
-    const height = bounds.height;
-    const xOffset = bounds.x || 0;
-    const yOffset = bounds.y || 0;
-
+    const { width, height, point, angle } = printFrame(page);
     const pageNumText =
       options.format === 'page_x_of_y'
         ? `${i + 1} / ${totalPages}`
@@ -461,80 +463,28 @@ export async function addPageNumbers(
     );
     const textHeight = options.fontSize;
 
-    const minMargin = 8;
-    const maxMargin = 40;
-    const marginPercentage = 0.04;
-
-    const horizontalMargin = Math.max(
-      minMargin,
-      Math.min(maxMargin, width * marginPercentage)
-    );
-    const verticalMargin = Math.max(
-      minMargin,
-      Math.min(maxMargin, height * marginPercentage)
-    );
-
-    const safeHorizontalMargin = Math.max(horizontalMargin, textWidth / 2 + 3);
-    const safeVerticalMargin = Math.max(verticalMargin, textHeight + 3);
-
-    let x = 0,
-      y = 0;
-
-    switch (options.position) {
-      case 'bottom-center':
-        x =
-          Math.max(
-            safeHorizontalMargin,
-            Math.min(
-              width - safeHorizontalMargin - textWidth,
-              (width - textWidth) / 2
-            )
-          ) + xOffset;
-        y = safeVerticalMargin + yOffset;
-        break;
-      case 'bottom-left':
-        x = safeHorizontalMargin + xOffset;
-        y = safeVerticalMargin + yOffset;
-        break;
-      case 'bottom-right':
-        x =
-          Math.max(
-            safeHorizontalMargin,
-            width - safeHorizontalMargin - textWidth
-          ) + xOffset;
-        y = safeVerticalMargin + yOffset;
-        break;
-      case 'top-center':
-        x =
-          Math.max(
-            safeHorizontalMargin,
-            Math.min(
-              width - safeHorizontalMargin - textWidth,
-              (width - textWidth) / 2
-            )
-          ) + xOffset;
-        y = height - safeVerticalMargin - textHeight + yOffset;
-        break;
-      case 'top-left':
-        x = safeHorizontalMargin + xOffset;
-        y = height - safeVerticalMargin - textHeight + yOffset;
-        break;
-      case 'top-right':
-        x =
-          Math.max(
-            safeHorizontalMargin,
-            width - safeHorizontalMargin - textWidth
-          ) + xOffset;
-        y = height - safeVerticalMargin - textHeight + yOffset;
-        break;
+    if (textWidth + 6 > width || textHeight + 6 > height) {
+      throw new Error('The page number does not fit. Reduce the font size.');
     }
-
-    x = Math.max(xOffset + 3, Math.min(xOffset + width - textWidth - 3, x));
-    y = Math.max(yOffset + 3, Math.min(yOffset + height - textHeight - 3, y));
-
+    const marginX = Math.min(
+      Math.max(8, Math.min(40, width * 0.04), textWidth / 2 + 3),
+      (width - textWidth) / 2
+    );
+    const marginY = Math.min(
+      Math.max(8, Math.min(40, height * 0.04), textHeight + 3),
+      (height - textHeight) / 2
+    );
+    const x = options.position.endsWith('left')
+      ? marginX
+      : options.position.endsWith('right')
+        ? width - marginX - textWidth
+        : (width - textWidth) / 2;
+    const y = options.position.startsWith('top')
+      ? height - marginY - textHeight
+      : marginY;
     page.drawText(pageNumText, {
-      x,
-      y,
+      ...point(x, y),
+      rotate: degrees(angle),
       font: helveticaFont,
       size: options.fontSize,
       color: rgb(options.color.r, options.color.g, options.color.b),
@@ -564,6 +514,9 @@ export async function fixPageSize(
   if (options.targetSize.toLowerCase() === 'custom') {
     const w = options.customWidth ?? 210;
     const h = options.customHeight ?? 297;
+    if (![w, h].every((value) => Number.isFinite(value) && value > 0)) {
+      throw new Error('Enter positive numbers for custom width and height.');
+    }
     const units = (options.customUnits ?? 'mm').toLowerCase();
     if (units === 'in') {
       targetWidth = w * 72;
@@ -590,14 +543,26 @@ export async function fixPageSize(
   const outputDoc = await PDFDocument.create();
 
   for (const sourcePage of sourceDoc.getPages()) {
-    const { width: sourceWidth, height: sourceHeight } = sourcePage.getSize();
-    const embeddedPage = await outputDoc.embedPage(sourcePage);
+    const crop = sourcePage.getCropBox();
+    const media = sourcePage.getMediaBox();
+    const left = Math.max(media.x, crop.x);
+    const bottom = Math.max(media.y, crop.y);
+    const right = Math.min(media.x + media.width, crop.x + crop.width);
+    const top = Math.min(media.y + media.height, crop.y + crop.height);
+    const sourceWidth = right - left;
+    const sourceHeight = top - bottom;
+    if (!(sourceWidth > 0 && sourceHeight > 0))
+      throw new Error('Invalid visible page size');
+    const rotation = sourcePage.getRotation();
+    const sideways = rotation.angle % 180 !== 0;
 
     let pageTargetWidth = targetWidth;
     let pageTargetHeight = targetHeight;
 
     if (orientation === 'auto') {
-      const isSourceLandscape = sourceWidth > sourceHeight;
+      const isSourceLandscape = sideways
+        ? sourceHeight > sourceWidth
+        : sourceWidth > sourceHeight;
       const isTargetLandscape = pageTargetWidth > pageTargetHeight;
       if (isSourceLandscape !== isTargetLandscape) {
         [pageTargetWidth, pageTargetHeight] = [
@@ -607,7 +572,11 @@ export async function fixPageSize(
       }
     }
 
+    // Scale in unrotated page coordinates and preserve the viewer rotation.
+    if (sideways)
+      [pageTargetWidth, pageTargetHeight] = [pageTargetHeight, pageTargetWidth];
     const outputPage = outputDoc.addPage([pageTargetWidth, pageTargetHeight]);
+    outputPage.setRotation(rotation);
     outputPage.drawRectangle({
       x: 0,
       y: 0,
@@ -620,6 +589,13 @@ export async function fixPageSize(
       ),
     });
 
+    if (!sourcePage.node.Contents()) continue;
+    const embeddedPage = await outputDoc.embedPage(sourcePage, {
+      left,
+      bottom,
+      right,
+      top,
+    });
     const scaleX = pageTargetWidth / sourceWidth;
     const scaleY = pageTargetHeight / sourceHeight;
     const useFill = options.scalingMode.toLowerCase() === 'fill';

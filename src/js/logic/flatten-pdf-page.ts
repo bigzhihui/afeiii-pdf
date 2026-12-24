@@ -98,6 +98,12 @@ function handleFileSelect(files: FileList | null) {
   }
 }
 
+function retainedNotice(count: number) {
+  return document.documentElement.lang === 'zh'
+    ? `已保留 ${count} 个无法绘制的批注或链接，可能仍可编辑。分享前请重新打开文件检查。`
+    : `${count} annotations or links could not be drawn. They were kept and may still be interactive. Check the saved copy before sharing.`;
+}
+
 async function flattenPdf() {
   if (pageState.files.length === 0) {
     showAlert('No Files', 'Please select at least one PDF file.');
@@ -127,12 +133,9 @@ async function flattenPdf() {
         }
       }
 
-      try {
-        flattenAnnotations(pdfDoc);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        console.warn('Could not flatten annotations:', msg);
-      }
+      const retained = flattenAnnotations(pdfDoc, {
+        preserveUnsupported: true,
+      });
 
       const newPdfBytes = await pdfDoc.save();
       downloadFile(
@@ -140,6 +143,11 @@ async function flattenPdf() {
         `flattened_${file.name}`
       );
       if (loaderModal) loaderModal.classList.add('hidden');
+      if (retained)
+        showAlert(
+          document.documentElement.lang === 'zh' ? '请检查文件' : 'Review PDF',
+          retainedNotice(retained)
+        );
     } else {
       if (loaderModal) loaderModal.classList.remove('hidden');
       if (loaderText) loaderText.textContent = 'Flattening multiple PDFs...';
@@ -147,6 +155,7 @@ async function flattenPdf() {
       const zip = new JSZip();
       const usedNames = new Set<string>();
       let processedCount = 0;
+      let retained = 0;
 
       for (let i = 0; i < pageState.files.length; i++) {
         const file = pageState.files[i];
@@ -166,12 +175,7 @@ async function flattenPdf() {
             }
           }
 
-          try {
-            flattenAnnotations(pdfDoc);
-          } catch (e: unknown) {
-            const msg = e instanceof Error ? e.message : String(e);
-            console.warn('Could not flatten annotations:', msg);
-          }
+          retained += flattenAnnotations(pdfDoc, { preserveUnsupported: true });
 
           const flattenedBytes = await pdfDoc.save();
           const zipEntryName = deduplicateFileName(file.name, usedNames);
@@ -187,7 +191,8 @@ async function flattenPdf() {
         downloadFile(zipBlob, 'flattened_pdfs.zip');
         showAlert(
           'Success',
-          `Processed ${processedCount} PDFs.`,
+          `Processed ${processedCount} of ${pageState.files.length} PDFs.` +
+            (retained ? ' ' + retainedNotice(retained) : ''),
           'success',
           () => {
             resetState();

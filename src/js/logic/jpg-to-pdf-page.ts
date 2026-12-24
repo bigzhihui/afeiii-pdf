@@ -185,6 +185,22 @@ async function convertToPdf() {
   showLoader('Loading engine...');
 
   try {
+    for (const file of files) {
+      // JPEG 2000 may be boxed (JP2/JPX) or a raw codestream.
+      const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const codestream = bytes[0] === 0xff && bytes[1] === 0x4f;
+      const boxed = [0, 0, 0, 12, 106, 80, 32, 32, 13, 10, 135, 10].every(
+        (byte, i) => bytes[i] === byte
+      );
+      if (!jpeg && !codestream && !boxed) {
+        showAlert(
+          'Invalid image',
+          `${file.name} does not have a JPEG or JPEG 2000 header. Check the original format before converting.`
+        );
+        return;
+      }
+    }
     const mupdf = await ensurePyMuPDF();
 
     showLoader('Converting images to PDF...');

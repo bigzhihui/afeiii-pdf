@@ -5,7 +5,7 @@
   "DISABLE_GITHUB_STARS": "true",
   "VITE_BRAND_NAME": "十三月 PDF 工具",
   "VITE_DEFAULT_LANGUAGE": "zh",
-  "DISABLE_TOOLS": "word-to-pdf,excel-to-pdf,powerpoint-to-pdf,odt-to-pdf,ods-to-pdf,odp-to-pdf,odg-to-pdf,rtf-to-pdf,pages-to-pdf,pub-to-pdf,vsd-to-pdf,wpd-to-pdf,wps-to-pdf",
+  "DISABLE_TOOLS": "remove-restrictions,word-to-pdf,excel-to-pdf,powerpoint-to-pdf,odt-to-pdf,ods-to-pdf,odp-to-pdf,odg-to-pdf,rtf-to-pdf,pages-to-pdf,pub-to-pdf,vsd-to-pdf,wpd-to-pdf,wps-to-pdf",
   "EXCLUDE_PAGES": "blog,licensing,hyper-compress,kura",
   "VITE_WASM_PYMUPDF_URL": "https://pdf.afeiii.com/wasm/pymupdf/",
   "VITE_WASM_GS_URL": "https://pdf.afeiii.com/wasm/gs/",

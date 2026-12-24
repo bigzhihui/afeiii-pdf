@@ -185,6 +185,9 @@ async function detectBlankPages() {
   const sensitivityPercent = parseInt(sensitivitySlider?.value || '80');
   const maxNonWhitePercent = 5 - (sensitivityPercent / 100) * 4.9;
 
+  const textPages = new Set<number>();
+  document.getElementById('preview-panel')?.classList.add('hidden');
+  sensitivitySlider.disabled = true;
   showLoader('Detecting blank pages...');
   try {
     const pdfData = await pageState.file.arrayBuffer();
@@ -198,6 +201,10 @@ async function detectBlankPages() {
     for (let i = 1; i <= totalPages; i++) {
       const page = await pdfDoc.getPage(i);
       if (await isPageBlank(page, maxNonWhitePercent)) {
+        const content = await page.getTextContent();
+        if (content.items.some((item) => 'str' in item && item.str.trim())) {
+          textPages.add(i - 1);
+        }
         pageState.detectedBlankPages.push(i - 1); // 0-indexed
         const thumbnail = await generateThumbnail(page);
         pageState.pageThumbnails.set(i - 1, thumbnail);
@@ -211,7 +218,7 @@ async function detectBlankPages() {
     }
 
     // Show preview panel
-    updatePreviewPanel();
+    updatePreviewPanel(textPages);
     document.getElementById('preview-panel')?.classList.remove('hidden');
 
     const previewContainer = document.getElementById('blank-pages-preview');
@@ -222,16 +229,18 @@ async function detectBlankPages() {
     console.error(e);
     showAlert('Error', 'Could not detect blank pages.');
     hideLoader();
+  } finally {
+    sensitivitySlider.disabled = false;
   }
 }
 
-function updatePreviewPanel() {
+function updatePreviewPanel(textPages: Set<number>) {
   const previewInfo = document.getElementById('preview-info');
   const previewContainer = document.getElementById('blank-pages-preview');
 
   if (!previewInfo || !previewContainer) return;
 
-  previewInfo.textContent = `Found ${pageState.detectedBlankPages.length} blank page(s). Click on a page to deselect it.`;
+  previewInfo.textContent = `Found ${pageState.detectedBlankPages.length} candidate(s). Only checked pages will be removed. Pages with detected text start unchecked. Review scans for faint marks.`;
   previewContainer.innerHTML = '';
 
   pageState.detectedBlankPages.forEach((pageIndex) => {
@@ -254,6 +263,7 @@ function updatePreviewPanel() {
             </div>
         `;
 
+    if (textPages.has(pageIndex)) togglePageSelection(div, pageIndex);
     div.addEventListener('click', () => togglePageSelection(div, pageIndex));
     previewContainer.appendChild(div);
   });
@@ -292,6 +302,11 @@ async function processRemoveBlankPages() {
 
   if (selectedPages.length === 0) {
     showAlert('Info', 'No pages selected for removal.');
+    return;
+  }
+
+  if (selectedPages.length >= pageState.pdfDoc.getPageCount()) {
+    showAlert('Keep a page', 'Leave at least one page unchecked.');
     return;
   }
 
@@ -337,6 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sensitivityValue = document.getElementById('sensitivity-value');
 
   sensitivitySlider?.addEventListener('input', (e) => {
+    document.getElementById('preview-panel')?.classList.add('hidden');
     const value = (e.target as HTMLInputElement).value;
     if (sensitivityValue) sensitivityValue.textContent = value;
   });
