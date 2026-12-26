@@ -1,4 +1,5 @@
 import { categories } from '../config/tools.js';
+import { getStoredItem, setStoredItem } from '../utils/safe-storage.js';
 import type { ToolEntry } from '@/types';
 
 export class ShortcutsManager {
@@ -29,7 +30,7 @@ export class ShortcutsManager {
   }
 
   private static loadFromStorage() {
-    const stored = localStorage.getItem(this.STORAGE_KEY);
+    const stored = getStoredItem(this.STORAGE_KEY);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
@@ -57,7 +58,7 @@ export class ShortcutsManager {
 
   static save() {
     const obj = Object.fromEntries(this.shortcuts);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(obj));
+    setStoredItem(this.STORAGE_KEY, JSON.stringify(obj));
   }
 
   static reset() {

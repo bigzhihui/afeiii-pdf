@@ -46,6 +46,33 @@ function generate(source, filename) {
 }
 
 describe('Arabic generated pages', () => {
+  it('renders the Arabic privacy notice and keeps it out of the index', async () => {
+    const { hasLocalizedRoute, localizePageHref } =
+      await import('../js/i18n/page-routes.js');
+    expect(hasLocalizedRoute('privacy', 'ar', resources.ar.tools)).toBe(true);
+    expect(hasLocalizedRoute('terms', 'ar', resources.ar.tools)).toBe(false);
+    expect(
+      localizePageHref('/privacy', 'ar', resources.ar.tools, '', ['en', 'ar'])
+    ).toBe('/ar/privacy');
+    const dom = generate(readFileSync('privacy.html', 'utf8'), 'privacy.html');
+    try {
+      const doc = dom.window.document;
+      expect(doc.documentElement.dir).toBe('rtl');
+      expect(doc.querySelectorAll('main')).toHaveLength(1);
+      expect(doc.title).toContain('الخصوصية');
+      expect(doc.querySelector('main').textContent).toContain('افتراضي');
+      expect(doc.querySelector('main').textContent).not.toMatch(
+        /How this site handles|本站如何/
+      );
+      expect(doc.querySelector('link[rel=canonical]').href).toBe(
+        'https://pdf.afeiii.com/ar/privacy'
+      );
+      expect(doc.querySelector('meta[name=robots]').content).toMatch(/noindex/);
+    } finally {
+      dom.window.close();
+    }
+  });
+
   it.each(['merge', 'compress'])(
     'translates %s instructions and FAQ while retaining links and icons',
     (tool) => {
@@ -165,7 +192,16 @@ describe('localized feedback keeps the existing privacy boundary', () => {
         expect(w.document.querySelector('input[type="checkbox"]').checked).toBe(
           false
         );
-        expect(w.document.querySelector('textarea').maxLength).toBe(2000);
+        const message = w.document.querySelector('textarea');
+        expect(message.placeholder).toContain('2000');
+        message.value = '🙂'.repeat(4);
+        w.document
+          .querySelector('form')
+          .dispatchEvent(new w.Event('submit', { cancelable: true }));
+        expect(w.document.activeElement).toBe(message);
+        expect(w.document.querySelector('[role=status]').textContent).toContain(
+          '2000'
+        );
         expect(w.fetch).toHaveBeenCalledTimes(1);
         expect(w.fetch.mock.calls[0][0]).toBe('/engagement/catalog.json');
         if (language === 'ar')

@@ -41,7 +41,7 @@ function localizeAfeiiiPage(document, page, lang) {
       links.className =
         'flex flex-wrap justify-center gap-x-3 text-xs text-indigo-300';
       for (const [label, href] of [
-        [zh ? '隐私' : 'Privacy', zh ? '/zh/privacy' : '/privacy'],
+        [zh ? '隐私' : lang === 'ar' ? 'الخصوصية' : 'Privacy', '/privacy'],
         [zh ? '联系' : 'Contact', zh ? '/zh/contact' : '/contact'],
         [zh ? '源码' : 'Source', 'https://github.com/bigzhihui/afeiii-pdf'],
       ]) {
@@ -56,7 +56,7 @@ function localizeAfeiiiPage(document, page, lang) {
     }
   }
   if (!AFEIII_PAGES.has(page)) return;
-  const contentLang = lang === 'zh' ? 'zh' : 'en';
+  const contentLang = hasLocalizedRoute(page, lang) ? lang : 'en';
   const sections = [...document.querySelectorAll('[data-afeiii-lang]')];
   const selected = sections.find(
     (section) => section.getAttribute('data-afeiii-lang') === contentLang

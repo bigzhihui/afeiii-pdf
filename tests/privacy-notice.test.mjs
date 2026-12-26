@@ -9,11 +9,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { updateEnglishFile } from '../scripts/generate-i18n-pages.mjs';
 
-test('both privacy languages link to the shared notice', () => {
+test('all three privacy languages link to the shared notice', () => {
   assert.equal(
     read('privacy.html').split('https://afeiii.com/privacy/#advertising')
       .length - 1,
-    2
+    3
   );
 });
 

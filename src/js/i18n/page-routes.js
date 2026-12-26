@@ -35,7 +35,8 @@ export function translationKeyForFile(slug) {
 export function hasLocalizedRoute(slug, lang, tools) {
   if (lang === 'en' || slug === 'index') return true;
   if (slug === 'wasm-settings') return Boolean(tools?.wasmSettings);
-  if (informationPages.has(slug)) return lang === 'zh';
+  if (informationPages.has(slug))
+    return lang === 'zh' || (lang === 'ar' && slug === 'privacy');
   const key = translationKeyForFile(slug);
   const entry = key && tools?.[key];
   return [entry?.name, entry?.subtitle].every(
